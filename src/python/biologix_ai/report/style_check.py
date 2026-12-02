@@ -1,9 +1,10 @@
 """
-Writing-style check for reports, using the avoid-ai-writing detector.
+Scientific report prose checks using the vendored avoid-ai-writing style rules.
 
-The detector (vendored under ``vendor/avoid_ai_writing``, MIT) finds the word,
-phrasing, and punctuation patterns that make prose read as machine-written. It runs
-under Node. This module does three things with it:
+The detector (vendored under ``vendor/avoid_ai_writing``, MIT) flags wording,
+phrasing, and punctuation patterns for editorial review. These heuristics are not
+an authorship classifier or evidence of human authorship. They run under Node.
+This module does three things with them:
 
 - :func:`mechanical_fixes` repairs what can be repaired without changing meaning
   (em dashes, curly quotes, emoji), outside code spans and code blocks;
