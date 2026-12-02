@@ -46,3 +46,21 @@ def test_scholar_only_queries_and_seeds():
     seeds = seed_candidates_from_papers(papers)
     names = {s["material_name"] for s in seeds}
     assert "PEG" in names or "hydrogel" in str(seeds)
+
+
+def test_legacy_extraction_prompt_has_evidence_only_schema():
+    from biologix_ai.literature.mining_system import MaterialsLiteratureMiner
+
+    prompt = MaterialsLiteratureMiner()._build_extraction_prompt()
+    for field in (
+        "material_name", "material_composition", "chemical_structure",
+        "thermal_stability_temp_range", "insulin_stability_duration",
+        "biocompatibility_data", "release_kinetics", "delivery_efficiency",
+        "stabilization_mechanism", "literature_references", "confidence_score",
+    ):
+        assert field + ":" in prompt
+    assert "Not specified" in prompt
+    assert "Return no entries if none are supported" in prompt
+    assert "85% transdermal permeation" not in prompt
+    assert "60% bioavailability" not in prompt
+    assert "FDA approved, non-toxic" not in prompt
