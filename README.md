@@ -1,34 +1,37 @@
 # Biologics AI Platform
 
-**Agentic discovery of formulation and delivery materials for any biologic** — insulin, mAbs, enzymes, vaccines, peptides. One OpenCode session runs literature mining, OpenMM physics screening, retrosynthesis, monomer ADMET, excipient compliance, and a compiled audit-ready report.
+**Agentic discovery of formulation and delivery materials for any biologic** — insulin, mAbs, enzymes, vaccines, peptides. One discovery session runs literature mining, OpenMM physics screening, retrosynthesis, monomer ADMET, excipient compliance, and a compiled audit-ready report.
 
-## Try it in one line
+## Use Biologix in your AI assistant
 
-Paste this into Claude Code or the ChatGPT desktop app (Codex):
+Paste this line into Claude Code or Codex:
 
-```
+```text
 Install Biologix from https://github.com/otunmartins/biologix-platform
 ```
 
-Your agent installs the plugin and connects to the hosted service. Approve the
-permissions it asks for, restart the app when prompted, then ask for a run:
+The assistant uses the hosted Biologix service. Review any plugin permissions and restart the client if prompted. Then ask your first question, for example:
 
-```
-Run a full Biologix discovery for insulin. Suggest the polymer candidates
-yourself, compare two of them, and give me the downloadable report.
-```
+> Compare two polymer candidates for insulin and give me the downloadable report.
 
-No account, no API key, no local simulation stack. Already using another MCP
-client? The endpoint is plain Streamable HTTP with no authentication:
+The guest service runs on shared CPUs. You can use it without a Biologix account, API key, Docker or local simulation environment.
 
-```
+Setup per client, the prompts to use and what the output should contain:
+[docs/GUEST_TESTING.md](docs/GUEST_TESTING.md). What your assistant is told to do
+when it installs: [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md).
+
+If your MCP client asks for a server URL, choose a remote Streamable HTTP connection and enter:
+
+```text
 https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp
 ```
 
-Compute is CPU only and the limits are shared across everyone using it, so treat
-it as a demonstration. Prompts, limits and what the output should contain:
-[docs/GUEST_TESTING.md](docs/GUEST_TESTING.md) · what your agent is told to do on
-install: [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md).
+For GPU simulation, larger targets and your own session storage, run the private
+service instead: it speaks the same protocol behind OAuth 2.1 with dynamic client
+registration. Deployment and client setup: [docs/REMOTE_MCP.md](docs/REMOTE_MCP.md).
+Per-client setup files for Claude, Claude Code, Cursor, Antigravity, ChatGPT and
+Grok are generated into [`clients/`](clients/README.md) from the protocol itself,
+so they cannot drift from what the server enforces.
 
 <p align="center">
   <a href="docs/assets/product_use.mp4">
@@ -40,9 +43,7 @@ install: [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md).
   <strong>Product demo</strong> — OpenCode TUI + <code>biologics-delivery-discovery</code> agent (preview loops; click for full recording).<br/>
   <a href="docs/assets/product_use.mp4">▶ Watch full demo (MP4, ~75s)</a>
   ·
-  <a href="#try-it-in-one-line">Try it with no install ↓</a>
-  ·
-  <a href="#run-with-docker-recommended">Run it with Docker ↓</a>
+  <a href="#use-biologix-in-your-ai-assistant">Try Biologix in your AI assistant</a>
 </p>
 
 ---
@@ -55,9 +56,8 @@ install: [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md).
 | **Physics** | OpenMM matrix packing, minimization, PyMOL structure figures |
 | **Chemistry** | PSMILES polymers, AiZynthFinder retrosynthesis, ADMET-AI |
 | **Outputs** | `runs/<session>/` — reports, structures, JSONL audit trail |
-| **Fastest start** | [One line in Claude Code or Codex](#try-it-in-one-line) — nothing to install, no Docker, no conda |
-| **Run it yourself** | Pre-built Docker image, or a local conda install |
-| **No install at all** | Hosted MCP endpoint — connect Claude or ChatGPT to a URL ([below](#use-it-without-installing-anything)) |
+| **Fastest start** | [Paste one line into Claude Code or Codex](#use-biologix-in-your-ai-assistant) — nothing to install |
+| **Run it yourself** | Pre-built Docker image, or a local Conda install |
 
 **Pipeline (one session, one biologic):**
 
@@ -70,82 +70,19 @@ Session state persists under `runs/<session_id>/` (`discovery_world.json`, funne
 
 See [Publications](#publications) for preprints.
 
-### Quick start (Docker)
-
-```bash
-mkdir -p runs papers
-curl -fsSL https://raw.githubusercontent.com/otunmartins/biologix-platform/main/scripts/docker_ghcr_run.sh -o docker_ghcr_run.sh
-bash docker_ghcr_run.sh
-```
-
-Image: `ghcr.io/otunmartins/biologix-ai:0.5.27` — full options in [Run with Docker](#run-with-docker-recommended).
-
 ---
 
 ## Contents
 
-- [Try it in one line](#try-it-in-one-line)
+- [Use Biologix in your AI assistant](#use-biologix-in-your-ai-assistant)
 - [At a glance](#at-a-glance)
-- [Use it without installing anything](#use-it-without-installing-anything)
-- [Version history](#version-history)
-- [Run with Docker (recommended)](#run-with-docker-recommended)
-- [Quick start (without Docker)](#quick-start-without-docker)
+- [Run locally with Docker](#run-locally-with-docker)
+- [Run locally with Conda](#quick-start-without-docker)
 - [MCP tools](#mcp-tools)
 - [OpenMM: skip for fast iterations](#openmm-screening-is-expensive--skip-it-for-quick-iterations)
 - [Publications](#publications)
+- [Version history](#version-history)
 - [Documentation](#documentation)
-
----
-
-## Use it without installing anything
-
-The platform also runs as a hosted MCP server, so an MCP client drives the same
-pipeline over HTTP. Nothing to clone, no conda environment, no GPU of your own.
-
-**Paste this into Claude Code or Codex:**
-
-```
-Install Biologix from https://github.com/otunmartins/biologix-platform
-```
-
-Your agent installs the plugin and connects to the hosted CPU service. Approve
-any permissions it asks for, then restart the app when prompted. No account, no
-API key, and no local simulation stack —
-[what the agent is told to do](docs/AGENT_INSTALL.md).
-
-Then ask for a run:
-
-```
-Run a full Biologix discovery for insulin. Suggest the polymer candidates
-yourself, compare two of them, and give me the downloadable report.
-```
-
-**Public endpoint — no account, CPU only.** Add this as a custom connector in
-Claude or ChatGPT and ask for a discovery run:
-
-```
-https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp
-```
-
-It serves the full discovery protocol: literature mining, PSMILES validation,
-library screening, OpenMM evaluation on CPU, retrosynthesis from cited
-reactions, excipient compliance, and a downloadable report with structures. A
-run is bounded — CPU only, targets up to 15,000 atoms, and limits shared across
-everyone using it — so treat it as a demonstration rather than a work queue.
-Setup, prompts and what to expect: [docs/GUEST_TESTING.md](docs/GUEST_TESTING.md).
-
-**Private endpoint — OAuth, CPU and GPU.** The same protocol with GPU
-simulation, your own session volumes and an indexed paper library, behind OAuth
-2.1 with dynamic client registration. Deployment, client setup and token
-handling: [docs/REMOTE_MCP.md](docs/REMOTE_MCP.md).
-
-Per-client setup files for Claude, Claude Code, Cursor, Antigravity, ChatGPT and
-Grok are generated into [`clients/`](clients/README.md) from the protocol itself,
-so they never drift from the server's behaviour.
-
-> The model you connect writes the PSMILES and the reaction extractions. The
-> server resolves structures, screens, simulates, builds retrosynthesis graphs
-> and writes the report — and refuses to report a result it did not compute.
 
 ---
 
@@ -156,8 +93,7 @@ skips a step, naming the tool it expects instead. Every result carries a
 `protocol` envelope with the next required tool, its arguments and the
 instructions for that step, so a client cannot silently wander off the pipeline.
 The protocol itself is [`src/python/biologix_ai/protocol/PROTOCOL.md`](src/python/biologix_ai/protocol/PROTOCOL.md);
-the full tool list is in [docs/MCP_SERVERS.md](docs/MCP_SERVERS.md). A few worth
-knowing:
+the full list is in [docs/MCP_SERVERS.md](docs/MCP_SERVERS.md). A few worth knowing:
 
 | Tool | What it does |
 |------|-------------|
@@ -189,10 +125,7 @@ If you previously used `insulin-ai` (old name), see [docs/REBRAND_MIGRATION.md](
 
 ---
 
-## What you need
-
-This section is for running the platform locally. The hosted service needs none
-of it — see [Try it in one line](#try-it-in-one-line).
+## What you need for a local Conda installation
 
 - **Conda or Mamba** — to install the simulation stack (OpenMM, RDKit, Packmol, psmiles). [Miniforge](https://github.com/conda-forge/miniforge) or Anaconda works.
 - **An IDE with MCP** — Cursor is the main target; others that support MCP will work too.
@@ -213,12 +146,14 @@ If your shell shows a different env (for example `biologix-ai`), either activate
 
 ---
 
-## Run with Docker (recommended)
+<a id="run-with-docker-recommended"></a>
 
-> Docker is for running the whole platform **on your own machine** — your own GPU,
-> your own session volumes, no shared limits. You do **not** need Docker, or
-> anything else installed, to use the hosted service:
-> [try it in one line](#try-it-in-one-line).
+## Run locally with Docker
+
+> This runs the whole platform **on your own machine** — your own GPU, your own
+> session volumes, no shared limits. You do **not** need Docker, or anything else
+> installed, to use the hosted service:
+> [paste one line instead](#use-biologix-in-your-ai-assistant).
 
 Pre-built images are published to **GHCR** — no conda, no `./install`, no local build unless you want one. The image runs on **Windows, macOS, and Linux**; Docker handles the OS difference.
 
@@ -503,6 +438,7 @@ OpenMM hang fixes. Pin `0.5.27` for reproducible runs.
 | [MCP Tool Reference](docs/MCP_SERVERS.md) | What each MCP tool does and what it needs. |
 | [Hosted MCP server](docs/REMOTE_MCP.md) | Deploying it, OAuth, signed downloads, connecting each client. |
 | [Guest connector testing](docs/GUEST_TESTING.md) | Using the public endpoint: setup, prompts, limits. |
+| [Agent install instructions](docs/AGENT_INSTALL.md) | What an assistant is told to do on "Install Biologix from ...". |
 | [API Reference](docs/api_reference.md) | The FastAPI surface for the retrosynthesis and ADMET routes. |
 | [PSMILES Guide](docs/PSMILES_GUIDE.md) | Polymer notation and writing valid PSMILES. |
 | [OpenMM Screening](docs/OPENMM_SCREENING.md) | How screening works, env vars, structure outputs. |

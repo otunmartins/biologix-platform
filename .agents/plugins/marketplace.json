@@ -1,0 +1,20 @@
+{
+  "name": "biologix",
+  "interface": {
+    "displayName": "Biologix"
+  },
+  "plugins": [
+    {
+      "name": "biologix-guest",
+      "source": {
+        "source": "local",
+        "path": "./plugins/biologix-guest"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "NONE"
+      },
+      "category": "Science"
+    }
+  ]
+}

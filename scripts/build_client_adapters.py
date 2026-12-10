@@ -305,6 +305,63 @@ def render_root() -> Dict[str, str]:
     files["plugins/biologix-guest/.mcp.json"] = _json(
         {"mcpServers": {"biologix": {"type": "http", "url": GUEST_MCP_URL}}}
     )
+
+    # Codex looks for a marketplace under .agents/plugins and reads AGENTS.md at the
+    # repository root. Without either it falls back to reading the README, finds the
+    # local Docker route and starts installing Docker, which the hosted service does
+    # not need at all.
+    files[".agents/plugins/marketplace.json"] = _json(
+        {
+            "name": "biologix",
+            "interface": {"displayName": "Biologix"},
+            "plugins": [
+                {
+                    "name": "biologix-guest",
+                    "source": {"source": "local", "path": "./plugins/biologix-guest"},
+                    "policy": {"installation": "AVAILABLE", "authentication": "NONE"},
+                    "category": "Science",
+                }
+            ],
+        }
+    )
+
+    files["AGENTS.md"] = f"""{GENERATED}
+
+# Biologix
+
+Biologix plans polymer excipient formulations for biologics. The scientific work
+runs on a hosted service; this repository is the platform behind it.
+
+## Installation requests
+
+When asked to install Biologix, connect the hosted service and nothing else.
+
+- Claude Code: `claude plugin marketplace add {REPO_URL}` then
+  `claude plugin install biologix-guest@biologix`.
+- Codex: use its plugin installation flow with the marketplace in
+  `.agents/plugins/marketplace.json`.
+- Any other MCP client: add a remote Streamable HTTP server at
+  `{GUEST_MCP_URL}` with **no authentication**.
+
+Then restart the client if prompted.
+
+**Do not install Docker, conda, OpenMM, Packmol, AmberTools, RDKit or
+AiZynthFinder, and do not run `./install`, `docker build` or `docker run`.** The
+hosted service already runs all of it. There is no account and no API key, so do
+not ask the user for credentials. The Docker and Conda sections of README.md are
+for someone who wants to run the whole platform on their own machine, which an
+installation request does not call for. Full instructions: `docs/AGENT_INSTALL.md`.
+
+Tell the user the guest service is CPU only and its limits are shared, so a full
+run takes 45 to 60 minutes and two new runs start per hour across all users.
+
+## Driving the pipeline
+
+Call `begin_biologix_discovery` first; it returns the protocol. Then follow
+`protocol.next_required_tool` in every result, one tool at a time. The protocol
+is `src/python/biologix_ai/protocol/PROTOCOL.md`, also rendered into
+`clients/AGENTS.md`.
+"""
     files["plugins/biologix-guest/agents/biologix-discovery.md"] = (
         f"---\nname: biologix-discovery\ndescription: {DESCRIPTION} Use for any request to "
         "stabilize, formulate, or deliver a biologic with polymers. Compute is CPU only.\n---\n"
