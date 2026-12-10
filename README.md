@@ -2,6 +2,34 @@
 
 **Agentic discovery of formulation and delivery materials for any biologic** — insulin, mAbs, enzymes, vaccines, peptides. One OpenCode session runs literature mining, OpenMM physics screening, retrosynthesis, monomer ADMET, excipient compliance, and a compiled audit-ready report.
 
+## Try it in one line
+
+Paste this into Claude Code or the ChatGPT desktop app (Codex):
+
+```
+Install Biologix from https://github.com/otunmartins/biologix-platform
+```
+
+Your agent installs the plugin and connects to the hosted service. Approve the
+permissions it asks for, restart the app when prompted, then ask for a run:
+
+```
+Run a full Biologix discovery for insulin. Suggest the polymer candidates
+yourself, compare two of them, and give me the downloadable report.
+```
+
+No account, no API key, no local simulation stack. Already using another MCP
+client? The endpoint is plain Streamable HTTP with no authentication:
+
+```
+https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp
+```
+
+Compute is CPU only and the limits are shared across everyone using it, so treat
+it as a demonstration. Prompts, limits and what the output should contain:
+[docs/GUEST_TESTING.md](docs/GUEST_TESTING.md) · what your agent is told to do on
+install: [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md).
+
 <p align="center">
   <a href="docs/assets/product_use.mp4">
     <img src="docs/assets/product_demo.gif" alt="Biologix AI: OpenCode agent running the biologics delivery discovery pipeline" width="920"/>
@@ -53,8 +81,10 @@ Image: `ghcr.io/otunmartins/biologix-ai:0.5.27` — full options in [Run with Do
 
 ## Contents
 
+- [Try it in one line](#try-it-in-one-line)
 - [At a glance](#at-a-glance)
 - [Use it without installing anything](#use-it-without-installing-anything)
+- [Version history](#version-history)
 - [Run with Docker (recommended)](#run-with-docker-recommended)
 - [Quick start (without Docker)](#quick-start-without-docker)
 - [MCP tools](#mcp-tools)
@@ -427,6 +457,32 @@ bash scripts/setup_aizynthfinder.sh   # ~800MB models
 Insulin benchmark source: [`paper/insulin/main.tex`](paper/insulin/main.tex). Biologics showcase: standalone repo (Overleaf-ready). Shared bibliography for insulin: [`paper/shared/references.bib`](paper/shared/references.bib). Layout: [`paper/README.md`](paper/README.md).
 
 ---
+
+## Version history
+
+**Docker images.** Tagged releases publish `ghcr.io/otunmartins/biologix-ai`. The
+`v0.5.x` series through to **v0.5.27** (17 Jun 2026) brought the image to a working
+state: PyMOL structure rendering for OpenMM output, the resumable Molport
+precursor tier, retrosynthesis subprocess timeouts, and a series of MCP and
+OpenMM hang fixes. Pin `0.5.27` for reproducible runs.
+
+**Hosted private service** (`biologix-mcp`, OAuth, CPU and GPU):
+
+| | Date | What changed |
+|---|---|---|
+| v1–v5 | 28 Sep 2026 | First hosted deployment and its initial corrections |
+| v6 | 9 Dec 2026 | Verify the image before publishing; workers keep their own OpenMM platform and timeout; dependency pins that had broken the build |
+| v7 | 10 Dec 2026 | Per-candidate structure files stop overwriting each other; monomer prior art in the report |
+| v8 | 10 Dec 2026 | The seven client-driven fixes below |
+
+**Hosted guest service** (`biologix-mcp-guest`, no account, CPU only):
+
+| | Date | What changed |
+|---|---|---|
+| v1 | 9 Dec 2026 | First public endpoint: literature, one-shot discovery, single simulation, result check |
+| v2 | 10 Dec 2026 | The full 25-tool protocol behind signed run handles, with per-step limits matching the private server |
+| v3 | 10 Dec 2026 | Monomer prior art in the report |
+| v4 | 10 Dec 2026 | Seven fixes found by driving the pipeline as a real MCP client: `await_biologix_job` honours `wait_s`; registering a precursor clears its blocker instead of looping; the precursor argument arrives as a filled JSON template; bulk commodity chemicals added and registration made run-wide; a candidate whose only screening warning is missing excipient precedent still reaches simulation; the readable material name survives; a failed prior-art write is reported rather than silent |
 
 ## Documentation
 
