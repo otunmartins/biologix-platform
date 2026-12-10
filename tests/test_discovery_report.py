@@ -294,3 +294,30 @@ def test_report_still_reads_psmiles_and_dicts_directly() -> None:
         {"high_performers": [{"name": "PEG", "psmiles": "[*]OCC[*]"}]}
     ) == [("PEG", "[*]OCC[*]")]
     assert collect_psmiles_entries_from_feedback({"high_performers": ["Unknown"]}) == []
+
+
+def test_report_states_monomer_prior_art_without_claiming_novelty(tmp_path):
+    """Validation's PubChem evidence reaches the report, and a miss is not called novel."""
+    from biologix_ai.services import novelty_record
+
+    session = tmp_path / "run"
+    session.mkdir()
+    known = "[*]OCC[*]"
+    designed = "[*]CNC(=O)NC([*])=O"
+    novelty_record.save(session, known, "polyethylene glycol", {
+        "ok": True, "monomer_name": "ethylene glycol",
+        "pubchem_smiles": "OCCO", "similarity": 0.83,
+    })
+    novelty_record.save(session, designed, "poly(NAc-DAE)", {
+        "ok": False, "monomer_name": "NAc-DAE", "error": None,
+    })
+    records = novelty_record.load_all(session)
+    assert set(records) == {known, designed}
+
+    found = novelty_record.describe(records[known])
+    assert "found in PubChem" in found and "0.83" in found
+    missed = novelty_record.describe(records[designed])
+    assert "No PubChem match" in missed
+    assert "not " in missed and "novel" in missed
+    assert novelty_record.describe(None) == ""
+    assert novelty_record.save(None, known, "x", {"ok": True}) is None

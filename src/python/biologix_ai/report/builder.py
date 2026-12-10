@@ -27,6 +27,7 @@ from biologix_ai.discovery_report import (
 )
 from biologix_ai.psmiles_drawing import safe_filename_basename
 from biologix_ai.report.style_check import mechanical_fixes
+from biologix_ai.services import novelty_record
 
 MINUS = "\u2212"
 # First line of a report this module wrote. The compile tool treats a report without it as
@@ -227,6 +228,7 @@ def _candidate_block(
     row: Dict[str, Any],
     viz: Dict[str, str],
     label_png: Optional[str],
+    novelty: str = "",
 ) -> List[str]:
     lines = [f"### {row['label']}", "", f"**PSMILES:** `{row['psmiles']}`", ""]
     facts = []
@@ -241,6 +243,8 @@ def _candidate_block(
         lines.append(f"- **Interaction energy:** {_fmt_energy(row['energy'])} kJ/mol{tail}")
     if row.get("target_note"):
         lines.append(f"- **Simulated target:** {row['target_note']}")
+    if novelty:
+        lines.append(f"- **Prior art (monomer):** {novelty}")
     if row.get("retro"):
         lines.append(f"- **Retrosynthesis:** {row['retro']}")
     if row.get("limitations"):
@@ -268,6 +272,7 @@ def build_report(
     """Return ``(markdown, info)`` for the session. ``label_images`` maps PSMILES to a 2D drawing."""
     session = Path(session_dir).resolve()
     iterations = _iterations(session, include_all_iterations)
+    novelty_records = novelty_record.load_all(session)
     entries, _meta = collect_session_psmiles_entries(session, include_all_iterations=include_all_iterations)
     audit = _audit(session)
     fb = _feedback(iterations)
@@ -361,7 +366,12 @@ def build_report(
             images = viz_groups.get(slug, {})
         if images:
             claimed.add(slug)
-        md += _candidate_block(r, images, f"structures/{Path(png).name}" if png else None)
+        md += _candidate_block(
+            r,
+            images,
+            f"structures/{Path(png).name}" if png else None,
+            novelty_record.describe(novelty_records.get(r["psmiles"])),
+        )
     unclaimed = sorted(g for g in viz_groups if g not in claimed)
     if unclaimed:
         md += ["## Molecular visualizations", ""]

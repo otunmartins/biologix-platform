@@ -1039,6 +1039,7 @@ def validate_psmiles(
             pubchem_timeout_s,
             validate_psmiles as _validate,
         )
+        from biologix_ai.services import novelty_record
 
         reporter = McpProgressReporter(
             ctx,
@@ -1065,6 +1066,8 @@ def validate_psmiles(
                 )
             except Exception as e:
                 out["pubchem_lookup"] = {"ok": False, "error": str(e)}
+            # Keep the evidence so the report can state it; the lookup is not repeated.
+            novelty_record.save(session, psm, name, out["pubchem_lookup"])
 
         if crosscheck_web and name:
             reporter.heartbeat("web crosscheck", stage="crosscheck_web")
