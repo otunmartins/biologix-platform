@@ -2,10 +2,10 @@
   "mcpServers": {
     "biologix-ai": {
       "command": "bash",
-      "args": ["/ABSOLUTE/PATH/TO/insulin-ai/scripts/run_mcp_server.sh"],
+      "args": ["/ABSOLUTE/PATH/TO/biologix-platform/scripts/run_mcp_server.sh"],
       "env": {
-        "PAPER_DIRECTORY": "/ABSOLUTE/PATH/TO/insulin-ai/papers",
-        "PYTHONPATH": "/ABSOLUTE/PATH/TO/insulin-ai/src/python"
+        "PAPER_DIRECTORY": "/ABSOLUTE/PATH/TO/biologix-platform/papers",
+        "PYTHONPATH": "/ABSOLUTE/PATH/TO/biologix-platform/src/python"
       }
     },
     "allen-ai-scientific": {

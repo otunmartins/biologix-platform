@@ -23,9 +23,9 @@ The biologix-ai screening stack (OpenMM, Packmol, bash scripts) does **not** run
 
 1. Install WSL2 and Ubuntu from the [Microsoft Store](https://apps.microsoft.com/store/detail/ubuntu/9PDXGNCFSCZV) or with `wsl --install` in PowerShell.
 2. Open a **Ubuntu** (or other Linux) terminal—this is your Linux environment.
-3. Clone the biologix-ai repo **inside** your Linux home directory, e.g. `~/insulin-ai`, not `C:\Users\...\biologix-ai`.
+3. Clone the biologix-ai repo **inside** your Linux home directory, e.g. `~/biologix-platform`, not `C:\Users\...\biologix-ai`.
 
-From here, follow the same steps as Linux users. Paths in MCP config will look like `/home/your-username/insulin-ai/...`.
+From here, follow the same steps as Linux users. Paths in MCP config will look like `/home/your-username/biologix-platform/...`.
 
 ---
 
@@ -74,20 +74,20 @@ You should see a short run with energies printed. If this fails, Packmol or Open
    cp .cursor/mcp.json.example .cursor/mcp.json
    ```
 
-2. Edit `.cursor/mcp.json` and replace **every** `/ABSOLUTE/PATH/TO/insulin-ai` with the real path to your repo. Examples:
+2. Edit `.cursor/mcp.json` and replace **every** `/ABSOLUTE/PATH/TO/biologix-platform` with the real path to your repo. Examples:
 
-   - macOS/Linux: `/Users/jane/insulin-ai` or `/home/jane/insulin-ai`
-   - Windows + WSL: `/home/jane/insulin-ai` (use the Linux path inside WSL, not `C:\...`)
+   - macOS/Linux: `/Users/jane/biologix-platform` or `/home/jane/biologix-platform`
+   - Windows + WSL: `/home/jane/biologix-platform` (use the Linux path inside WSL, not `C:\...`)
 
 3. The biologix-ai block should look like this (paths updated):
 
    ```json
    "biologix-ai": {
      "command": "bash",
-     "args": ["/home/jane/insulin-ai/scripts/run_mcp_server.sh"],
+     "args": ["/home/jane/biologix-platform/scripts/run_mcp_server.sh"],
      "env": {
-       "PAPER_DIRECTORY": "/home/jane/insulin-ai/papers",
-       "PYTHONPATH": "/home/jane/insulin-ai/src/python"
+       "PAPER_DIRECTORY": "/home/jane/biologix-platform/papers",
+       "PYTHONPATH": "/home/jane/biologix-platform/src/python"
      }
    }
    ```
@@ -134,7 +134,7 @@ For literature mining and web cross-checks:
 |---------|-------------|
 | **“Command not found: mamba”** | Install [Miniforge](https://github.com/conda-forge/miniforge) or use `conda` instead of `mamba` in the commands above. |
 | **“No such file: run_mcp_server.sh”** | Open Cursor from the biologix-ai repo root (or set `command` to the full absolute path to `run_mcp_server.sh`). |
-| **Paths still point to /ABSOLUTE/PATH/** | Replace every `/ABSOLUTE/PATH/TO/insulin-ai` in `.cursor/mcp.json` with your real path. On Windows, use the WSL path (e.g. `/home/user/insulin-ai`). |
+| **Paths still point to /ABSOLUTE/PATH/** | Replace every `/ABSOLUTE/PATH/TO/biologix-platform` in `.cursor/mcp.json` with your real path. On Windows, use the WSL path (e.g. `/home/user/biologix-platform`). |
 | **Packmol not found** | Install via `conda install -c conda-forge packmol` in the `biologix-ai-sim` env. Packmol must be on `PATH` when the MCP server runs. |
 | **Wrong Python / wrong env** | The launcher uses `mamba run -n biologix-ai-sim` (or `conda run`). Ensure `biologix-ai-sim` exists: `mamba env list`. |
 | **MCP server doesn’t show up in Cursor** | Reload the window (Cmd/Ctrl+Shift+P → “Reload Window”). Confirm `.cursor/mcp.json` exists and has valid JSON. |

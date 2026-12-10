@@ -287,7 +287,7 @@ More detail: [docs/DOCKER.md](docs/DOCKER.md) (credentials, slim builds, trouble
 
    ```bash
    cp .cursor/mcp.json.example .cursor/mcp.json
-   # Edit .cursor/mcp.json and replace /ABSOLUTE/PATH/TO/insulin-ai with your real path
+   # Edit .cursor/mcp.json and replace /ABSOLUTE/PATH/TO/biologix-platform with your real path
    ```
 
 3. Restart Cursor so it loads the MCP server.
@@ -343,8 +343,8 @@ If the solver fails with **`libgfortran 1.0`** or unsatisfiable **packmol**, rem
 The screening stack (OpenMM, Packmol, bash scripts) does **not** run on native Windows. Use **WSL2** (Windows Subsystem for Linux):
 
 1. Install [WSL2 and Ubuntu](https://apps.microsoft.com/store/detail/ubuntu/9PDXGNCFSCZV).
-2. Open a Ubuntu terminal and clone the repo inside Linux (e.g. `~/insulin-ai`).
-3. Follow the same steps as macOS/Linux. In `.cursor/mcp.json`, use paths like `/home/yourname/insulin-ai/...`, not `C:\...`.
+2. Open a Ubuntu terminal and clone the repo inside Linux (e.g. `~/biologix-platform`).
+3. Follow the same steps as macOS/Linux. In `.cursor/mcp.json`, use paths like `/home/yourname/biologix-platform/...`, not `C:\...`.
 
 Full details: [docs/MCP_GETTING_STARTED.md](docs/MCP_GETTING_STARTED.md#windows-users-use-wsl2).
 
@@ -353,7 +353,7 @@ Full details: [docs/MCP_GETTING_STARTED.md](docs/MCP_GETTING_STARTED.md#windows-
 ## Connect the MCP server in Cursor
 
 1. Copy `.cursor/mcp.json.example` to `.cursor/mcp.json`.
-2. Replace every `/ABSOLUTE/PATH/TO/insulin-ai` with the absolute path to your clone (e.g. `/Users/jane/insulin-ai` or `/home/jane/insulin-ai`).
+2. Replace every `/ABSOLUTE/PATH/TO/biologix-platform` with the absolute path to your clone (e.g. `/Users/jane/biologix-platform` or `/home/jane/biologix-platform`).
 3. Set `PAPER_DIRECTORY` and `PYTHONPATH` in the `env` block to point at your repo (the example shows the pattern).
 4. Restart Cursor (Cmd/Ctrl+Shift+P → "Reload Window").
 
