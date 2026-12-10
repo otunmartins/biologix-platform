@@ -307,6 +307,57 @@ def _is_purchasable_inchikey(inchikey: str) -> bool:
 # Main seeding function
 # ─────────────────────────────────────────────────────────────
 
+def session_registry_path(ws: Path) -> Optional[Path]:
+    """``<session>/retrosynthesis/registered_precursors.json`` for a material workspace.
+
+    A workspace is ``<session>/retrosynthesis/retro_workspace/<slug>``, so the file
+    sits one level above the per-material folders and is shared by every candidate
+    in the run.
+    """
+    parents = ws.resolve().parents
+    return parents[1] / "registered_precursors.json" if len(parents) > 1 else None
+
+
+def load_session_registered(ws: Path) -> Dict[str, str]:
+    """Names registered as purchasable anywhere in this run, mapped to SMILES."""
+    path = session_registry_path(ws)
+    if path is None or not path.is_file():
+        return {}
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+    return {
+        str(name).strip().lower(): str(smiles or "")
+        for name, smiles in (loaded.items() if isinstance(loaded, dict) else [])
+        if str(name).strip()
+    }
+
+
+def add_session_registered(ws: Path, entries: Dict[str, str]) -> Dict[str, str]:
+    """Record names as purchasable for the whole run, not just this material.
+
+    Registering a commodity reagent once per candidate is pure friction: the
+    chemical does not stop being purchasable because the polymer changed.
+    """
+    path = session_registry_path(ws)
+    if path is None:
+        return {}
+    merged = load_session_registered(ws)
+    merged.update({
+        str(name).strip().lower(): str(smiles or "")
+        for name, smiles in entries.items() if str(name).strip()
+    })
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(merged, indent=2, ensure_ascii=False), encoding="utf-8")
+    except OSError as exc:
+        logger.warning("Could not write the session precursor registry: %s", exc)
+        return {}
+    _workspace_precursors.update(merged)
+    return merged
+
+
 def seed_workspace_precursors(
     ws: Path,
     reactants: Iterable[str],
@@ -332,6 +383,7 @@ def seed_workspace_precursors(
 
     all_names = list(reactants) + list(extra)
     bundled = get_bundled_precursors()
+    session_registered = load_session_registered(ws)
 
     smiles_cache_path = ws / "smiles_cache.json"
     substance_result_path = ws / "substance_query_result.json"
@@ -375,6 +427,14 @@ def seed_workspace_precursors(
             resolution_map[name_lower] = "bundled"
             _workspace_precursors.add(name_lower)
             substance_result[name_lower] = True
+            continue
+
+        # 1b. Registered earlier in this run, for any candidate
+        if name_lower in session_registered:
+            resolution_map[name_lower] = "session_registered"
+            _workspace_precursors.add(name_lower)
+            substance_result[name_lower] = True
+            smiles_cache.setdefault(name_lower, session_registered[name_lower])
             continue
 
         # 2. Already cached as purchasable

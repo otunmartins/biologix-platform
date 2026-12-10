@@ -4,23 +4,34 @@
 
 ## Use Biologix in your AI assistant
 
-Paste this line into Claude Code or Codex:
+Add Biologix as a connector. The same steps work in **Claude** and in **ChatGPT**:
 
-```text
-Install Biologix from https://github.com/otunmartins/biologix-platform
-```
+1. Open **Plugins**, then **Connectors**, and choose **add a custom connector**.
+2. Name it whatever you like — the name is yours, nothing depends on it.
+3. Paste this server URL:
 
-The assistant uses the hosted Biologix service. Review any plugin permissions and restart the client if prompted. Then ask your first question, for example:
+   ```text
+   https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp
+   ```
+
+4. Choose **No sign-in** (ChatGPT calls it **No authentication**).
+5. Save, then enable it in a chat and ask your first question, for example:
 
 > Compare two polymer candidates for insulin and give me the downloadable report.
 
-The guest service runs on shared CPUs. You can use it without a Biologix account, API key, Docker or local simulation environment.
+There is no Biologix account and no API key. The guest service runs on shared
+CPUs, so you need no Docker and no local simulation environment. A full discovery
+takes 45 to 60 minutes; the limits are shared across everyone using it.
 
-If your MCP client asks for a server URL, choose a remote Streamable HTTP connection and enter:
+Prompts to try, the limits in detail, and what the output should contain:
+[docs/GUEST_TESTING.md](docs/GUEST_TESTING.md).
 
-```text
-https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp
-```
+For GPU simulation, larger targets and your own session storage, run the private
+service instead: it speaks the same protocol behind OAuth 2.1 with dynamic client
+registration. Deployment and client setup: [docs/REMOTE_MCP.md](docs/REMOTE_MCP.md).
+Per-client setup files for Claude, Claude Code, Cursor, Antigravity, ChatGPT and
+Grok are generated into [`clients/`](clients/README.md) from the protocol itself,
+so they cannot drift from what the server enforces.
 
 <p align="center">
   <a href="docs/assets/product_use.mp4">
@@ -45,7 +56,8 @@ https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp
 | **Physics** | OpenMM matrix packing, minimization, PyMOL structure figures |
 | **Chemistry** | PSMILES polymers, AiZynthFinder retrosynthesis, ADMET-AI |
 | **Outputs** | `runs/<session>/` — reports, structures, JSONL audit trail |
-| **Fastest start** | [Paste one line into Claude Code or Codex](#use-biologix-in-your-ai-assistant) |
+| **Fastest start** | [Paste one line into Claude Code or Codex](#use-biologix-in-your-ai-assistant) — nothing to install |
+| **Run it yourself** | Pre-built Docker image, or a local Conda install |
 
 **Pipeline (one session, one biologic):**
 
@@ -69,11 +81,19 @@ See [Publications](#publications) for preprints.
 - [MCP tools](#mcp-tools)
 - [OpenMM: skip for fast iterations](#openmm-screening-is-expensive--skip-it-for-quick-iterations)
 - [Publications](#publications)
+- [Version history](#version-history)
 - [Documentation](#documentation)
 
 ---
 
 ## MCP tools
+
+The server exposes 25 protocol tools in a fixed order, and refuses a call that
+skips a step, naming the tool it expects instead. Every result carries a
+`protocol` envelope with the next required tool, its arguments and the
+instructions for that step, so a client cannot silently wander off the pipeline.
+The protocol itself is [`src/python/biologix_ai/protocol/PROTOCOL.md`](src/python/biologix_ai/protocol/PROTOCOL.md);
+the full list is in [docs/MCP_SERVERS.md](docs/MCP_SERVERS.md). A few worth knowing:
 
 | Tool | What it does |
 |------|-------------|
@@ -129,6 +149,11 @@ If your shell shows a different env (for example `biologix-ai`), either activate
 <a id="run-with-docker-recommended"></a>
 
 ## Run locally with Docker
+
+> This runs the whole platform **on your own machine** — your own GPU, your own
+> session volumes, no shared limits. You do **not** need Docker, or anything else
+> installed, to use the hosted service:
+> [paste one line instead](#use-biologix-in-your-ai-assistant).
 
 Pre-built images are published to **GHCR** — no conda, no `./install`, no local build unless you want one. The image runs on **Windows, macOS, and Linux**; Docker handles the OS difference.
 
@@ -256,7 +281,7 @@ More detail: [docs/DOCKER.md](docs/DOCKER.md) (credentials, slim builds, trouble
 
    ```bash
    cp .cursor/mcp.json.example .cursor/mcp.json
-   # Edit .cursor/mcp.json and replace /ABSOLUTE/PATH/TO/insulin-ai with your real path
+   # Edit .cursor/mcp.json and replace /ABSOLUTE/PATH/TO/biologix-platform with your real path
    ```
 
 3. Restart Cursor so it loads the MCP server.
@@ -312,8 +337,8 @@ If the solver fails with **`libgfortran 1.0`** or unsatisfiable **packmol**, rem
 The screening stack (OpenMM, Packmol, bash scripts) does **not** run on native Windows. Use **WSL2** (Windows Subsystem for Linux):
 
 1. Install [WSL2 and Ubuntu](https://apps.microsoft.com/store/detail/ubuntu/9PDXGNCFSCZV).
-2. Open a Ubuntu terminal and clone the repo inside Linux (e.g. `~/insulin-ai`).
-3. Follow the same steps as macOS/Linux. In `.cursor/mcp.json`, use paths like `/home/yourname/insulin-ai/...`, not `C:\...`.
+2. Open a Ubuntu terminal and clone the repo inside Linux (e.g. `~/biologix-platform`).
+3. Follow the same steps as macOS/Linux. In `.cursor/mcp.json`, use paths like `/home/yourname/biologix-platform/...`, not `C:\...`.
 
 Full details: [docs/MCP_GETTING_STARTED.md](docs/MCP_GETTING_STARTED.md#windows-users-use-wsl2).
 
@@ -322,7 +347,7 @@ Full details: [docs/MCP_GETTING_STARTED.md](docs/MCP_GETTING_STARTED.md#windows-
 ## Connect the MCP server in Cursor
 
 1. Copy `.cursor/mcp.json.example` to `.cursor/mcp.json`.
-2. Replace every `/ABSOLUTE/PATH/TO/insulin-ai` with the absolute path to your clone (e.g. `/Users/jane/insulin-ai` or `/home/jane/insulin-ai`).
+2. Replace every `/ABSOLUTE/PATH/TO/biologix-platform` with the absolute path to your clone (e.g. `/Users/jane/biologix-platform` or `/home/jane/biologix-platform`).
 3. Set `PAPER_DIRECTORY` and `PYTHONPATH` in the `env` block to point at your repo (the example shows the pattern).
 4. Restart Cursor (Cmd/Ctrl+Shift+P → "Reload Window").
 
@@ -344,7 +369,7 @@ You should see energies printed. If this fails, Packmol or OpenMM may be missing
 
 ## New: Retrosynthesis & ADMET Pipeline
 
-The `experimental` branch adds:
+Now on `main`:
 
 - **`prepare_retrosynthesis`** / **`submit_retro_extractions`** / **`plan_retrosynthesis`** — Agent-backed polymer retrosynthesis (OpenCode LLM extracts literature; no separate OpenAI key). AiZynthFinder enriches monomer routes. Run `bash scripts/setup_aizynthfinder.sh` once for monomer planning models.
 - **`check_monomer_admet`** — SMARTS structural alerts + ADMET-AI predictions (hERG, hepatotoxicity, mutagenicity) on residual monomers.
@@ -379,12 +404,42 @@ Insulin benchmark source: [`paper/insulin/main.tex`](paper/insulin/main.tex). Bi
 
 ---
 
+## Version history
+
+**Docker images.** Tagged releases publish `ghcr.io/otunmartins/biologix-ai`. The
+`v0.5.x` series through to **v0.5.27** (17 Jun 2026) brought the image to a working
+state: PyMOL structure rendering for OpenMM output, the resumable Molport
+precursor tier, retrosynthesis subprocess timeouts, and a series of MCP and
+OpenMM hang fixes. Pin `0.5.27` for reproducible runs.
+
+**Hosted private service** (`biologix-mcp`, OAuth, CPU and GPU):
+
+| | Date | What changed |
+|---|---|---|
+| v1–v5 | 28 Sep 2026 | First hosted deployment and its initial corrections |
+| v6 | 9 Dec 2026 | Verify the image before publishing; workers keep their own OpenMM platform and timeout; dependency pins that had broken the build |
+| v7 | 10 Dec 2026 | Per-candidate structure files stop overwriting each other; monomer prior art in the report |
+| v8 | 10 Dec 2026 | The seven client-driven fixes below |
+
+**Hosted guest service** (`biologix-mcp-guest`, no account, CPU only):
+
+| | Date | What changed |
+|---|---|---|
+| v1 | 9 Dec 2026 | First public endpoint: literature, one-shot discovery, single simulation, result check |
+| v2 | 10 Dec 2026 | The full 25-tool protocol behind signed run handles, with per-step limits matching the private server |
+| v3 | 10 Dec 2026 | Monomer prior art in the report |
+| v4 | 10 Dec 2026 | Seven fixes found by driving the pipeline as a real MCP client: `await_biologix_job` honours `wait_s`; registering a precursor clears its blocker instead of looping; the precursor argument arrives as a filled JSON template; bulk commodity chemicals added and registration made run-wide; a candidate whose only screening warning is missing excipient precedent still reaches simulation; the readable material name survives; a failed prior-art write is reported rather than silent |
+
 ## Documentation
 
 | Document | What it covers |
 |----------|----------------|
 | [MCP Getting Started](docs/MCP_GETTING_STARTED.md) | Full setup, WSL, Cursor config, troubleshooting. |
 | [MCP Tool Reference](docs/MCP_SERVERS.md) | What each MCP tool does and what it needs. |
+| [Hosted MCP server](docs/REMOTE_MCP.md) | Deploying it, OAuth, signed downloads, connecting each client. |
+| [Guest connector testing](docs/GUEST_TESTING.md) | Using the public endpoint: setup, prompts, limits. |
+| [Agent install instructions](docs/AGENT_INSTALL.md) | What an assistant is told to do on "Install Biologix from ...". |
+| [API Reference](docs/api_reference.md) | The FastAPI surface for the retrosynthesis and ADMET routes. |
 | [PSMILES Guide](docs/PSMILES_GUIDE.md) | Polymer notation and writing valid PSMILES. |
 | [OpenMM Screening](docs/OPENMM_SCREENING.md) | How screening works, env vars, structure outputs. |
 | [Dependencies](docs/DEPENDENCIES.md) | Conda env contents, Packmol, PyMOL, reporting libs. |

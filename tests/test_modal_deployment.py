@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -153,6 +158,14 @@ def test_deploy_time_gpu_and_default_compute(monkeypatch) -> None:
     assert module.MODAL_ENV["BIOLOGIX_DEFAULT_COMPUTE"] == "gpu"
 
 
+def test_public_origin_override_supports_modal_environment_suffix(monkeypatch) -> None:
+    origin = "https://otunmartins-staging--biologix-mcp-serve.modal.run"
+    monkeypatch.setenv("BIOLOGIX_MODAL_PUBLIC_ORIGIN", origin + "/")
+    module = _load_modal_app()
+    assert module.MODAL_ENV["BIOLOGIX_OAUTH_ISSUER_URL"] == origin
+    assert module.MODAL_ENV["BIOLOGIX_MCP_RESOURCE_URL"] == origin + "/mcp"
+
+
 def test_serve_accepts_concurrent_inputs_and_stays_single_container() -> None:
     source = MODAL_APP_PATH.read_text(encoding="utf-8")
     serve_block = source.split("def serve(", 1)[0]
@@ -198,3 +211,46 @@ def test_runtime_verifier_accepts_modal_runtime_mount_without_distribution_metad
     source = MODAL_APP_PATH.read_text(encoding="utf-8")
     assert 'importlib.import_module("modal")' in source
     assert 'importlib.metadata.version("modal")' not in source
+
+
+def test_runtime_verifier_fails_if_report_tools_fail(monkeypatch) -> None:
+    module = _load_modal_app()
+
+    @dataclass
+    class ImageReport:
+        modules: int = 1
+
+    monkeypatch.setattr(module, "importlib", SimpleNamespace(
+        import_module=lambda name: SimpleNamespace(verify_image=ImageReport, __file__=__file__),
+    ))
+    report_tools = {"ok": False, "pdf": False}
+    monkeypatch.setattr(module, "_verify_report_tools", lambda: report_tools)
+
+    with pytest.raises(RuntimeError, match="report tooling verification failed"):
+        module.verify_runtime.local()
+
+    report_tools["ok"] = True
+    assert module.verify_runtime.local()["ok"] is True
+
+
+@pytest.mark.parametrize("platform", ["CPU", "CUDA", None])
+def test_gpu_verifier_requires_a_completed_cuda_outcome(monkeypatch, platform) -> None:
+    module = _load_modal_app()
+    monkeypatch.setattr(module, "importlib", SimpleNamespace(
+        import_module=lambda name: SimpleNamespace(
+            select_openmm_platform=lambda requested: (None, {"name": "CUDA"}),
+        ),
+    ))
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: SimpleNamespace(
+        returncode=0, stdout="GPU 0", stderr="",
+    ))
+    outcome = {"status": "completed", "openmm_platform": {"name": platform}}
+    monkeypatch.setattr(module, "_run_openmm", lambda spec: {
+        "result": {"ok": True, "candidate_outcomes": [outcome] if platform else []},
+    })
+
+    if platform == "CUDA":
+        assert module.verify_gpu.local()["outcome"] == outcome
+    else:
+        with pytest.raises(RuntimeError, match="CUDA verification failed"):
+            module.verify_gpu.local()

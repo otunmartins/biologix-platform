@@ -18,6 +18,7 @@ dependencies:
   # ADMET-AI uses a separate environment because it requires RDKit >=2025.9.
   - rdkit>=2023.9.1,<2024       # cheminformatics (RDKit)
   - openmm                       # molecular dynamics engine (conda-forge builds include the CUDA platform)
+  - openmmforcefields>=0.14.0    # GAFF parameterization for the Conda OpenMM stack
   - cuda-version>=12,<13         # CUDA 12 runtime for OpenMM's CUDA plugin (Modal GPU driver is 13.x, backward compatible)
   - pdbfixer                     # PDB structure repair
   - packmol                      # molecular packing (binary on PATH)
@@ -33,10 +34,6 @@ dependencies:
     - scipy>=1.11,<1.15
     - matplotlib>=3.7
     - Pillow>=10.0
-
-    # --- OpenMM force-field stack ---
-    - openmmforcefields>=0.14.0
-    # openff-toolkit and openff-units are conda-managed (see conda section above)
 
     # --- Polymer / PSMILES ---
     - psmiles @ git+https://github.com/FermiQ/psmiles.git

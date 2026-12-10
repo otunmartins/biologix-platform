@@ -272,6 +272,8 @@ class ProtocolState:
     blocked_error: str = ""
     retro_submissions: Dict[str, int] = field(default_factory=dict)
     retro_blocking: Dict[str, List[str]] = field(default_factory=dict)
+    retro_diagnosed: List[str] = field(default_factory=list)
+    screen_reason: Dict[str, str] = field(default_factory=dict)
     openmm_disposition: Dict[str, str] = field(default_factory=dict)
     retro_disposition: Dict[str, str] = field(default_factory=dict)
     md_ready: Dict[str, bool] = field(default_factory=dict)
@@ -292,10 +294,25 @@ class ProtocolState:
             self.completed.append(tool)
 
     def eligible(self) -> List[str]:
-        """Pass rows, or warning rows when nothing passed (CLAUDE.md Step 4)."""
+        """Pass rows, plus warning rows that only lack precedent, else any warning row.
+
+        A warning that says nothing more than "no approved excipient precedent"
+        describes the literature, not the chemistry: it is what a genuinely novel
+        repeat unit looks like. Excluding those whenever a precedented candidate
+        passes would make the pipeline unable to measure anything new, so they stay
+        eligible when the oligomer builds and parameterizes.
+        """
         passing = [p for p, disposition in self.screen.items() if disposition == "pass"]
-        if passing:
-            return passing
+        novel = [
+            p
+            for p, disposition in self.screen.items()
+            if disposition == "warning"
+            and p not in passing
+            and self.md_ready.get(p, False)
+            and _precedent_only_warning(self.screen_reason.get(p, ""))
+        ]
+        if passing or novel:
+            return passing + novel
         return [p for p, disposition in self.screen.items() if disposition == "warning"]
 
     def no_eligible(self) -> bool:
@@ -805,6 +822,33 @@ class ProtocolGate:
                     state.retro_submitted.append(target)
                 state.retro_submissions[target] = state.retro_submissions.get(target, 0) + 1
                 state.retro_blocking[target] = _blocking_reactants(payload)
+                # prepare_retrosynthesis can only offer the PSMILES as the material
+                # name. Keep the readable name the agent submitted, so a later
+                # register_retro_precursors or diagnose call resolves to this target.
+                submitted_name = _clean(arguments.get("material_name"))
+                if submitted_name and "[*]" not in submitted_name:
+                    state.retro_prepared[target] = submitted_name
+            return
+        if tool == "diagnose_retro_extractions":
+            target = self._retro_target(arguments, state)
+            if target and target not in state.retro_diagnosed:
+                state.retro_diagnosed.append(target)
+            return
+        if tool == "register_retro_precursors":
+            # Registering a precursor is what clears a blocker. Without this the
+            # chooser kept seeing the blocker from submit_retro_extractions and
+            # asked for diagnose_retro_extractions again, with no way forward.
+            target = self._retro_target(arguments, state)
+            if target and _succeeded(tool, payload, result):
+                registered = {
+                    str(name).strip().lower()
+                    for name in (payload.get("registered_names") or [])
+                }
+                state.retro_blocking[target] = [
+                    blocker
+                    for blocker in (state.retro_blocking.get(target) or [])
+                    if blocker.strip().lower() not in registered
+                ]
             return
         if tool == "plan_retrosynthesis":
             target = self._retro_target(arguments, state)
@@ -829,6 +873,7 @@ class ProtocolGate:
                 if isinstance(row, dict) and _clean(row.get("psmiles")):
                     key = _clean(row["psmiles"])
                     state.screen[key] = str(row.get("library_disposition", "fail"))
+                    state.screen_reason[key] = str(row.get("disposition_reason") or "")
                     if isinstance(row.get("md_ready"), bool):
                         state.md_ready[key] = row["md_ready"]
         elif tool == "openmm_evaluate_psmiles":
@@ -1081,6 +1126,17 @@ def _simulation_and_retro_step(
         blocking = state.retro_blocking.get(target) or []
         retries_left = MAX_RETRO_RETRIES + 1 - state.retro_submissions.get(target, 0)
         if target not in state.retro_planned and blocking and retries_left > 0:
+            if target in state.retro_diagnosed:
+                # Diagnosed already: asking for it again is a loop. The way out is to
+                # register the blocker as purchasable, or to add the upstream reaction.
+                return (
+                    "retrosynthesis",
+                    "register_retro_precursors",
+                    {"material_name": material_name, "precursors": _precursor_template(blocking)},
+                    f"Still blocking: {', '.join(blocking)}. Register whichever are "
+                    "commercially available, or add the missing upstream reaction and "
+                    f"call submit_retro_extractions again ({retries_left} retries left).",
+                )
             return (
                 "retrosynthesis",
                 "diagnose_retro_extractions",
@@ -1123,6 +1179,39 @@ def _done_labels(state: ProtocolState) -> List[str]:
         labels.append("retrosynthesis")
     labels.extend(tool for tool in _REPORT_SEQUENCE if state.done(tool))
     return labels
+
+
+_PRECEDENT_PHRASES = ("no approved excipient precedent", "no excipient precedent", "no precedent")
+
+
+_CHEMISTRY_CONCERNS = (
+    "admet", "herg", "immunogen", "toxic", "mutagen", "carcinogen", "hepato",
+    "alert", "flag", "compliance", "jurisdiction", "gras", "aggregation",
+    "parameteriz", "oligomer", "forcefield", "force field", "invalid", "fail",
+)
+
+
+def _precedent_only_warning(reason: str) -> bool:
+    """True when a screening warning complains of nothing but missing precedent.
+
+    Named the other way round on purpose: the reason has to mention precedent and
+    must not mention any chemistry concern. Matching on what is absent would make
+    every new wording of a real alert look precedent-only.
+    """
+    text = (reason or "").strip().lower()
+    if not text or not any(phrase in text for phrase in _PRECEDENT_PHRASES):
+        return False
+    return not any(concern in text for concern in _CHEMISTRY_CONCERNS)
+
+
+def _precursor_template(blocking: List[str]) -> str:
+    """A ready-to-send ``precursors`` value: the argument is JSON, not a bare name.
+
+    The advertised schema can only say ``string``, so a client has no way to learn
+    the shape from the tool list. Handing back a filled template removes the guess;
+    the caller adds a ``smiles`` to each entry where it knows one.
+    """
+    return json.dumps([{"name": name, "smiles": ""} for name in blocking])
 
 
 def _blocking_reactants(payload: Any) -> List[str]:

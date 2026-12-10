@@ -9,6 +9,8 @@ import time
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src" / "python"))
 
@@ -53,6 +55,23 @@ def test_truncate_mcp_json_strips_heavy_fields() -> None:
 def test_truncate_mcp_json_passthrough_when_small() -> None:
     payload = {"ok": True, "value": 1}
     assert truncate_mcp_json(payload, max_bytes=65536) == payload
+
+
+def test_openmm_tool_leaves_modal_execution_under_the_worker_deadline(monkeypatch):
+    pytest.importorskip("fcntl", reason="The MCP OAuth provider requires POSIX file locking")
+    import biologix_ai_mcp_server as server
+
+    monkeypatch.setattr(server, "session_dir_from_env", lambda root: None)
+    monkeypatch.setattr(server, "log_tool_budget", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        server, "run_guarded_tool", lambda *args, timeout_s, **kwargs: {"timeout_s": timeout_s}
+    )
+    monkeypatch.setenv("BIOLOGIX_AI_MCP_TIMEOUT_MS", "600000")
+    monkeypatch.setenv("BIOLOGIX_AI_COMPUTE_BACKEND", "modal")
+    assert json.loads(server.openmm_evaluate_psmiles(None))["timeout_s"] is None
+
+    monkeypatch.setenv("BIOLOGIX_AI_COMPUTE_BACKEND", "local")
+    assert json.loads(server.openmm_evaluate_psmiles(None))["timeout_s"] == 585
 
 
 def test_progress_survives_the_timeout_thread_and_reaches_the_job():

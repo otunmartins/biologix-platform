@@ -1,0 +1,19 @@
+{
+  "name": "biologix",
+  "owner": {
+    "name": "Biologix",
+    "url": "https://github.com/otunmartins/biologix-platform"
+  },
+  "plugins": [
+    {
+      "name": "biologix-guest",
+      "source": "./plugins/biologix-guest",
+      "description": "Run the Biologix discovery pipeline on the hosted CPU service. No account and no local simulation stack: literature, PSMILES screening, OpenMM, retrosynthesis and a downloadable report."
+    },
+    {
+      "name": "biologix",
+      "source": "./clients/claude-code-plugin",
+      "description": "Biologix discovery agent: plans polymer excipient formulations for a biologic (insulin, GLP-1 analogues, antibodies, enzymes, vaccines) with literature, PSMILES screening, OpenMM encapsulation, and retrosynthesis on the Biologix MCP server."
+    }
+  ]
+}

@@ -1039,6 +1039,7 @@ def validate_psmiles(
             pubchem_timeout_s,
             validate_psmiles as _validate,
         )
+        from biologix_ai.services import novelty_record
 
         reporter = McpProgressReporter(
             ctx,
@@ -1065,6 +1066,12 @@ def validate_psmiles(
                 )
             except Exception as e:
                 out["pubchem_lookup"] = {"ok": False, "error": str(e)}
+            # Keep the evidence so the report can state it; the lookup is not repeated.
+            # Report whether it was stored: when this failed silently the report simply
+            # had no prior-art line and nothing said why.
+            out["prior_art_recorded"] = bool(
+                novelty_record.save(session, psm, name, out["pubchem_lookup"])
+            )
 
         if crosscheck_web and name:
             reporter.heartbeat("web crosscheck", stage="crosscheck_web")
@@ -1179,11 +1186,12 @@ def openmm_evaluate_psmiles(
     from biologix_ai import compute as compute_backend
     from biologix_ai.simulation.md_simulator import _candidate_timeout_s, _env_max_workers
 
+    modal_backend = os.environ.get(compute_backend.BACKEND_ENV, "").strip().lower() == "modal"
     log_tool_budget(
         session,
         tool="openmm_evaluate_psmiles",
-        candidate_timeout_s=_candidate_timeout_s(),
-        mcp_timeout_ms=int(os.environ.get("BIOLOGIX_AI_MCP_TIMEOUT_MS", "600000")),
+        candidate_timeout_s=None if modal_backend else _candidate_timeout_s(),
+        mcp_timeout_ms=None if modal_backend else int(os.environ.get("BIOLOGIX_AI_MCP_TIMEOUT_MS", "600000")),
     )
     reporter = McpProgressReporter(
         ctx,
@@ -1274,12 +1282,14 @@ def openmm_evaluate_psmiles(
             }
         return out
 
+    # The MCP job runner hands off the HTTP request while a Modal call is active.
+    # A web-side thread timeout would report failure without stopping that call.
     payload = run_guarded_tool(
         "openmm_evaluate_psmiles",
         session,
         _run,
         stage="openmm_matrix_eval",
-        timeout_s=mcp_openmm_timeout_s(),
+        timeout_s=None if modal_backend else mcp_openmm_timeout_s(),
         failure_hint=TOOL_FAILURE_HINT,
     )
     return json.dumps(truncate_mcp_json(payload), indent=2, default=str)
@@ -3069,6 +3079,14 @@ def register_retro_precursors(
 
         registry_path.write_text(json.dumps(registry, indent=2), encoding="utf-8")
         substance_result_path.write_text(json.dumps(substance_result, indent=2), encoding="utf-8")
+        # Also record them for the whole run, so the next candidate does not have to
+        # register the same commodity reagent again.
+        from biologix_ai.retrosynthesis.precursor_registry import add_session_registered
+
+        add_session_registered(ws, {
+            entry["name"]: entry.get("smiles") or ""
+            for entry in registry if isinstance(entry, dict) and entry.get("name")
+        })
 
         return json.dumps({
             "ok": True,

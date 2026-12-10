@@ -9,6 +9,7 @@ no volume has to be shared or reloaded between containers.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import json
 import tempfile
@@ -25,6 +26,10 @@ _PROGRESS_MIN_INTERVAL_S = 3.0
 # Where the target lives inside the image; a spec names it instead of shipping it.
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 _MAX_ARTIFACT_BYTES = 64 * 1024 * 1024
+WORKER_OWNED_ENV = frozenset({
+    "BIOLOGIX_AI_OPENMM_PLATFORM",
+    "BIOLOGIX_AI_OPENMM_CANDIDATE_TIMEOUT_S",
+})
 
 
 @dataclass
@@ -56,13 +61,24 @@ class OpenMMJobSpec:
         return cls(**{k: v for k, v in data.items() if k in known})
 
 
+def candidate_label(index: int, psmiles: str) -> str:
+    """Name a candidate's structure files so later calls in a session never overwrite them.
+
+    The protocol evaluates one candidate per call, so the position alone would
+    name every candidate ``Candidate_0``. The PSMILES hash keeps each one apart;
+    re-running the same candidate still replaces its own files.
+    """
+    digest = hashlib.sha256(psmiles.encode("utf-8")).hexdigest()[:8]
+    return f"Candidate_{index}_{digest}"
+
+
 def target_for_spec(target_pdb_path: str) -> Dict[str, str]:
     """Spec fields for a target PDB on this machine."""
     if not target_pdb_path:
         return {}
     path = Path(target_pdb_path).resolve()
     try:
-        return {"target_package_path": str(path.relative_to(PACKAGE_ROOT))}
+        return {"target_package_path": path.relative_to(PACKAGE_ROOT).as_posix()}
     except ValueError:
         spec: Dict[str, str] = {"target_pdb_text": path.read_text(encoding="utf-8")}
         try:
@@ -95,7 +111,7 @@ def run_openmm_job(
     from biologix_ai.simulation import MDSimulator
 
     candidates = [
-        {"material_name": f"Candidate_{i}", "chemical_structure": p}
+        {"material_name": candidate_label(i, p), "chemical_structure": p}
         for i, p in enumerate(spec.psmiles)
     ]
     sim = MDSimulator(
@@ -227,7 +243,8 @@ def run_openmm_job_remote(spec_dict: Dict[str, Any]) -> Dict[str, Any]:
     """
     spec = OpenMMJobSpec.from_dict(spec_dict)
     for key, value in spec.env.items():
-        os.environ[key] = value
+        if key not in WORKER_OWNED_ENV:
+            os.environ[key] = value
     with tempfile.TemporaryDirectory(prefix="biologix_openmm_") as scratch:
         root = Path(scratch)
         target = ""

@@ -41,9 +41,15 @@ Embed **two** visuals per candidate when available:
 With `BIOLOGIX_AI_SESSION_DIR` set (or MCP `openmm_evaluate_psmiles` `run_dir` / `artifacts_dir`), **`openmm_evaluate_psmiles`** writes these files under `<session>/structures/` unless disabled (`BIOLOGIX_AI_EVAL_NO_STRUCTURE_ARTIFACTS=1`). In `SUMMARY_REPORT.md` use relative Markdown images, for example:
 
 ```markdown
-![Monomer](structures/Candidate_0_monomer.png)
-![Minimized complex (OpenMM)](structures/Candidate_0_complex_preview.png)
+![Monomer](structures/Candidate_0_aac98e94_monomer.png)
+![Minimized complex (OpenMM)](structures/Candidate_0_aac98e94_complex_preview.png)
 ```
+
+The `Candidate_<n>_<hash>` stem is the candidate's `material_name`: the index
+within that call plus a short hash of its PSMILES. The protocol evaluates one
+candidate per call, so the index alone would be `Candidate_0` every time and
+each call would overwrite the previous candidate's structures. Read the real
+stems from `<session>/structures/` rather than composing them by hand.
 
 Then run `compile_discovery_markdown_to_pdf` so the PDF embeds the same files.
 

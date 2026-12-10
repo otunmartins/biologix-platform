@@ -78,6 +78,32 @@ def test_spec_round_trips_as_plain_data() -> None:
     assert OpenMMJobSpec.from_dict(spec.to_dict()) == spec
 
 
+def test_modal_worker_keeps_its_timeout_and_platform(monkeypatch) -> None:
+    from biologix_ai.compute import openmm_job
+    from biologix_ai.simulation.md_simulator import _candidate_timeout_s
+
+    timeout_key = "BIOLOGIX_AI_OPENMM_CANDIDATE_TIMEOUT_S"
+    platform_key = "BIOLOGIX_AI_OPENMM_PLATFORM"
+    settings_key = "BIOLOGIX_AI_OPENMM_MAX_MINIMIZE_STEPS"
+    monkeypatch.setenv(timeout_key, "1200")
+    monkeypatch.setenv(platform_key, "CPU")
+    monkeypatch.setenv(settings_key, "1500")
+    forwarded = compute._forwarded_env()
+    assert timeout_key not in forwarded
+    assert platform_key not in forwarded
+    assert forwarded[settings_key] == "1500"
+
+    monkeypatch.setenv(timeout_key, "3000")
+    monkeypatch.setenv(platform_key, "CUDA")
+    monkeypatch.setattr(openmm_job, "run_openmm_job", lambda *args, **kwargs: {"ok": True})
+    # A queued call from an older web container can still carry the old keys.
+    openmm_job.run_openmm_job_remote({
+        "psmiles": [], "env": {timeout_key: "1200", platform_key: "CPU"},
+    })
+    assert _candidate_timeout_s() == 3000
+    assert openmm_job.os.environ[platform_key] == "CUDA"
+
+
 def test_run_conditions_reach_the_agent_in_candidate_outcomes(monkeypatch) -> None:
     """Counterions and the chain charge must be disclosed beside the energy."""
     import biologix_ai.simulation as simulation_pkg
@@ -120,6 +146,34 @@ def test_run_conditions_reach_the_agent_in_candidate_outcomes(monkeypatch) -> No
     assert completed["openmm_platform"]["name"] == "CUDA"
     assert failed["reason"] == "packmol timeout"
     assert "counterions" not in failed
+
+
+def test_single_candidate_calls_keep_separate_structure_names(monkeypatch) -> None:
+    """The protocol runs one candidate per call; a second call must not overwrite the first's files."""
+    import biologix_ai.simulation as simulation_pkg
+    from biologix_ai.compute import openmm_job
+    from biologix_ai.simulation import openmm_compat
+
+    names = []
+
+    class FakeSim:
+        def __init__(self, **kwargs):
+            pass
+
+        def evaluate_candidates(self, candidates, **kwargs):
+            names.extend(c["material_name"] for c in candidates)
+            return {"high_performers": [], "effective_mechanisms": [], "problematic_features": [],
+                    "evaluation_progress": []}
+
+    monkeypatch.setattr(openmm_compat, "openmm_available", lambda: True)
+    monkeypatch.setattr(simulation_pkg, "MDSimulator", FakeSim)
+    for psmiles in ("[*]CC([*])C(=O)NCCO", "[*]OCC[*]", "[*]OCC[*]"):
+        openmm_job.run_openmm_job(OpenMMJobSpec(psmiles=[psmiles]))
+
+    first, second, repeat = names
+    assert first != second
+    assert second == repeat
+    assert all(name.startswith("Candidate_0_") for name in names)
 
 
 # -- cross-container progress: worker stage -> web container's running job -----

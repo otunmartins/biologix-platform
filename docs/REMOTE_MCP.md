@@ -55,13 +55,19 @@ From the repository root:
 scripts/deploy_modal.sh
 ```
 
-It runs `modal deploy modal_app.py` and then `modal run modal_app.py::verify_runtime`
-(pass `--skip-verify` to deploy only). Modal prints the HTTPS endpoint for the `serve` function. The MCP URL is that
-endpoint with `/mcp` appended:
+The script runs `verify_runtime` and `verify_gpu` in temporary Modal apps before
+publishing. Either check failing stops the deployment. Pass `--skip-verify` to
+publish directly. Modal prints the HTTPS endpoint for `serve`. Append `/mcp`
+to get the MCP URL:
 
 ```bash
 export BIOLOGIX_MCP_URL="https://<workspace>--biologix-mcp-serve.modal.run/mcp"
 ```
+
+For an environment with a Modal web suffix, set `BIOLOGIX_MODAL_PUBLIC_ORIGIN`
+to the public HTTPS origin before verification and deployment. Omit `/mcp` from
+the origin. For example, the staging URL starts with `https://<workspace>-staging--`.
+Set `MODAL_ENVIRONMENT=staging` to direct the deployment script to that environment.
 
 The image has two parts. The base image (conda environment, AiZynthFinder
 models, precursor database, ADMET environment) is built from the Dockerfile with a
@@ -72,8 +78,58 @@ one layer keyed on that whole context, so the base rebuilds (about an hour) only
 when one of those inputs changes. The project source (`src/python`, `scripts`,
 `biologix_ai_mcp_server.py`) is added when each container starts, so a code change
 deploys in minutes. Because the image verifier needs that source, the base build
-skips it (`VERIFY_IMAGE=0`) and `deploy_modal.sh` runs it after deploying; local
+skips it (`VERIFY_IMAGE=0`) and `deploy_modal.sh` runs it before publishing. Local
 `docker build` still verifies during the build.
+
+## Guest CPU discovery
+
+`modal_guest_app.py` provides a separate Streamable HTTP MCP endpoint for
+guest simulations. Deploy `biologix-mcp-guest` with its own Modal secret named
+`biologix-mcp-guest` containing `BIOLOGIX_DOWNLOAD_KEY`. Set
+`BIOLOGIX_GUEST_PUBLIC_ORIGIN` to the app's HTTPS origin, then use its `/mcp`
+URL in a compatible client with no user sign-in. Use the same public hostname
+for the configured origin and the connector URL.
+
+To hand the endpoint to someone for testing, see [GUEST_TESTING.md](GUEST_TESTING.md).
+For paste-to-install through an agent, see [AGENT_INSTALL.md](AGENT_INSTALL.md).
+
+### Full workflow with signed run handles
+
+The guest endpoint also lists the 25 protocol tools, so a client can run the
+whole discovery protocol one step at a time, as it would on the private
+server. `begin_biologix_discovery` returns a signed `run` handle. Pass it to
+every later step. Server paths (`run_dir`, `artifacts_dir` and similar) are not
+accepted. Each step runs on a fresh CPU worker against the
+`biologix-mcp-guest-runs` volume and returns a `job_id`; poll it with
+`await_biologix_job` and follow `protocol.next_required_tool`.
+
+- A run handle is the only key to its folder. A forged or expired handle
+  returns `not_found`, and a different guest's handle reaches only that
+  guest's run.
+- One step runs per run at a time. A second call while a step is running
+  returns the running job instead of starting another.
+- Limits: two new runs per UTC hour across all guests, 80 steps and two
+  iterations per run, CPU only (`compute` accepts only `cpu`).
+- `export_session_outputs` returns a signed ZIP link with the report, its PDF
+  and the minimized structures.
+
+### Single-call tools
+
+For a discovery run, use `find_biologix_literature` to gather references, then
+`run_biologix_discovery` with one polymer repeat unit and any cited reaction
+extractions. It runs repeat-unit validation, ADMET proxy screening, excipient
+compliance, CPU OpenMM, and report generation. With suitable evidence it also
+attempts retrosynthesis and checks route monomers. The report marks missing
+evidence or unsuccessful routes explicitly. `simulate_biologic` remains
+available for a standalone simulation.
+
+`get_simulation_result` retrieves any of these results using a signed job
+handle. Simulation and discovery jobs can return a ZIP with their files.
+Treat the handle and download link as private. Both
+expire 24 hours after submission. The guest app accepts CPU only, with up to
+eight submissions per UTC hour across all guests and two CPU workers at a time.
+Targets over 15,000 atoms require the private service. The guest app has no
+access to private discovery-session volumes.
 
 ## Connect Claude Web
 
@@ -278,7 +334,9 @@ curl -s https://<workspace>--biologix-mcp-serve.modal.run/healthz
 claude mcp get biologix
 ```
 
-`verify_gpu` must report `"name": "CUDA"` and a completed insulin outcome.
+`verify_gpu` fails unless the platform probe and the completed insulin outcome
+both report CUDA. The candidate checks exercise the image and GPU worker code.
+Verify the hosted MCP connection, authentication, and job polling separately.
 
 The image build fails unless all scientific assets pass deep validation:
 

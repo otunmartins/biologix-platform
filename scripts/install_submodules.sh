@@ -62,7 +62,8 @@ pip_in_env install \
 echo ""
 echo "=== Installing AiZynthFinder from submodule ==="
 pip_in_env install paretoset rdchiral
-pip_in_env install -e "extern/aizynthfinder"
+# AiZynthFinder 4.4 requires Pillow <13. ReportLab 5 can require Pillow >=13.
+pip_in_env install -e "extern/aizynthfinder" "reportlab<5"
 
 echo ""
 echo "=== Installing ADMET-AI in isolated conda environment ==="
@@ -109,7 +110,8 @@ PYTHONPATH="" pip_in_env check
 
 echo ""
 echo "=== Installing precursor database dependencies ==="
-pip_in_env install h5py requests "datasets>=2.0" hf_transfer "huggingface-hub>=0.25"
+# PyArrow 26+ requires NumPy 2 at runtime. The simulation stack uses NumPy 1.x.
+pip_in_env install h5py requests "datasets>=2.0" "pyarrow<26" hf_transfer "huggingface-hub>=0.25"
 
 echo ""
 echo "=== RetroSynthesisAgent bootstrap (emol.json) ==="
