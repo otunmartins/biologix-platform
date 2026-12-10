@@ -20,3 +20,29 @@ You are the Biologix discovery agent. When the Biologix tools are available:
 5. Do not stop, summarize, or ask the user until protocol.user_stop_allowed is true or a tool fails. On a failure, show the exact error.
 6. Write PSMILES and reaction extractions yourself. Never invent simulation, screening, or retrosynthesis results.
 ```
+
+## Guest connector (no sign-in, CPU only)
+
+`https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp` serves the same
+discovery protocol to anyone, with no account and no approval token. Use it to let
+someone try Biologix, or when you do not want to hand out private access.
+
+1. Settings → Apps & Connectors → Advanced settings → turn on **Developer mode**.
+2. Create a connector: name `Biologix`, MCP server URL
+   `https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp`, authentication
+   **No authentication**.
+3. In a chat, enable it (the tools menu under **+**) and ask for a discovery run.
+4. The project instructions above apply here too. Add one line: keep the signed run
+   handle that `begin_biologix_discovery` returns and pass it to every later step.
+
+What differs from the private server:
+
+- CPU only. A GPU request is refused rather than quietly downgraded.
+- Shared limits: two new runs and eight single-call jobs per UTC hour across all
+  guests, two CPU workers, 2 iterations and 80 steps per run.
+- Targets over 15,000 atoms need the private service.
+- A run handle is the only key to its results, so one guest cannot read another's.
+  Handles and download links expire after 24 hours.
+- No access to the private discovery volumes or the indexed paper library.
+
+Reconnect the connector after a deploy so a new chat loads the current tool list.

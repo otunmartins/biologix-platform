@@ -13,6 +13,6 @@ without these files. They make the model adopt the protocol from the first messa
 | Claude Code | `claude plugin install ./clients/claude-code-plugin` (or copy its `.mcp.json`) | `BIOLOGIX_MCP_TOKEN` env or OAuth |
 | Cursor | `cursor/.cursor/` into your project | OAuth (Connect in MCP settings) |
 | Antigravity | `antigravity/.agents/` into your workspace | bearer token in `mcp_config.json` |
-| ChatGPT | `chatgpt/README.md` | OAuth |
+| ChatGPT | `chatgpt/README.md` | OAuth (or none, via the guest connector in that file) |
 | Grok (xAI API) | `grok/README.md` | bearer token |
 | Codex and other AGENTS.md tools | `AGENTS.md` into your project root, plus that tool's MCP config | per tool |
