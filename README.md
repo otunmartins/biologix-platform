@@ -4,27 +4,27 @@
 
 ## Use Biologix in your AI assistant
 
-Paste this line into Claude Code or Codex:
+Add Biologix as a connector. The same steps work in **Claude** and in **ChatGPT**:
 
-```text
-Install Biologix from https://github.com/otunmartins/biologix-platform
-```
+1. Open **Plugins**, then **Connectors**, and choose **add a custom connector**.
+2. Name it whatever you like — the name is yours, nothing depends on it.
+3. Paste this server URL:
 
-The assistant uses the hosted Biologix service. Review any plugin permissions and restart the client if prompted. Then ask your first question, for example:
+   ```text
+   https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp
+   ```
+
+4. Choose **No sign-in** (ChatGPT calls it **No authentication**).
+5. Save, then enable it in a chat and ask your first question, for example:
 
 > Compare two polymer candidates for insulin and give me the downloadable report.
 
-The guest service runs on shared CPUs. You can use it without a Biologix account, API key, Docker or local simulation environment.
+There is no Biologix account and no API key. The guest service runs on shared
+CPUs, so you need no Docker and no local simulation environment. A full discovery
+takes 45 to 60 minutes; the limits are shared across everyone using it.
 
-Setup per client, the prompts to use and what the output should contain:
-[docs/GUEST_TESTING.md](docs/GUEST_TESTING.md). What your assistant is told to do
-when it installs: [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md).
-
-If your MCP client asks for a server URL, choose a remote Streamable HTTP connection and enter:
-
-```text
-https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp
-```
+Prompts to try, the limits in detail, and what the output should contain:
+[docs/GUEST_TESTING.md](docs/GUEST_TESTING.md).
 
 For GPU simulation, larger targets and your own session storage, run the private
 service instead: it speaks the same protocol behind OAuth 2.1 with dynamic client
