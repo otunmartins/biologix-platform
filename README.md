@@ -1,6 +1,26 @@
 # Biologics AI Platform
 
-**Agentic discovery of formulation and delivery materials for any biologic** — insulin, mAbs, enzymes, vaccines, peptides. One OpenCode session runs literature mining, OpenMM physics screening, retrosynthesis, monomer ADMET, excipient compliance, and a compiled audit-ready report.
+**Agentic discovery of formulation and delivery materials for any biologic** — insulin, mAbs, enzymes, vaccines, peptides. One discovery session runs literature mining, OpenMM physics screening, retrosynthesis, monomer ADMET, excipient compliance, and a compiled audit-ready report.
+
+## Use Biologix in your AI assistant
+
+Paste this line into Claude Code or Codex:
+
+```text
+Install Biologix from https://github.com/otunmartins/biologix-platform
+```
+
+The assistant uses the hosted Biologix service. Review any plugin permissions and restart the client if prompted. Then ask your first question, for example:
+
+> Compare two polymer candidates for insulin and give me the downloadable report.
+
+The guest service runs on shared CPUs. You can use it without a Biologix account, API key, Docker or local simulation environment.
+
+If your MCP client asks for a server URL, choose a remote Streamable HTTP connection and enter:
+
+```text
+https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp
+```
 
 <p align="center">
   <a href="docs/assets/product_use.mp4">
@@ -12,7 +32,7 @@
   <strong>Product demo</strong> — OpenCode TUI + <code>biologics-delivery-discovery</code> agent (preview loops; click for full recording).<br/>
   <a href="docs/assets/product_use.mp4">▶ Watch full demo (MP4, ~75s)</a>
   ·
-  <a href="#run-with-docker-recommended">Try it with Docker ↓</a>
+  <a href="#use-biologix-in-your-ai-assistant">Try Biologix in your AI assistant</a>
 </p>
 
 ---
@@ -25,7 +45,7 @@
 | **Physics** | OpenMM matrix packing, minimization, PyMOL structure figures |
 | **Chemistry** | PSMILES polymers, AiZynthFinder retrosynthesis, ADMET-AI |
 | **Outputs** | `runs/<session>/` — reports, structures, JSONL audit trail |
-| **Fastest start** | Pre-built Docker image — no local conda install |
+| **Fastest start** | [Paste one line into Claude Code or Codex](#use-biologix-in-your-ai-assistant) |
 
 **Pipeline (one session, one biologic):**
 
@@ -38,23 +58,14 @@ Session state persists under `runs/<session_id>/` (`discovery_world.json`, funne
 
 See [Publications](#publications) for preprints.
 
-### Quick start (Docker)
-
-```bash
-mkdir -p runs papers
-curl -fsSL https://raw.githubusercontent.com/otunmartins/biologix-platform/main/scripts/docker_ghcr_run.sh -o docker_ghcr_run.sh
-bash docker_ghcr_run.sh
-```
-
-Image: `ghcr.io/otunmartins/biologix-ai:0.5.27` — full options in [Run with Docker](#run-with-docker-recommended).
-
 ---
 
 ## Contents
 
+- [Use Biologix in your AI assistant](#use-biologix-in-your-ai-assistant)
 - [At a glance](#at-a-glance)
-- [Run with Docker (recommended)](#run-with-docker-recommended)
-- [Quick start (without Docker)](#quick-start-without-docker)
+- [Run locally with Docker](#run-locally-with-docker)
+- [Run locally with Conda](#quick-start-without-docker)
 - [MCP tools](#mcp-tools)
 - [OpenMM: skip for fast iterations](#openmm-screening-is-expensive--skip-it-for-quick-iterations)
 - [Publications](#publications)
@@ -94,7 +105,7 @@ If you previously used `insulin-ai` (old name), see [docs/REBRAND_MIGRATION.md](
 
 ---
 
-## What you need
+## What you need for a local Conda installation
 
 - **Conda or Mamba** — to install the simulation stack (OpenMM, RDKit, Packmol, psmiles). [Miniforge](https://github.com/conda-forge/miniforge) or Anaconda works.
 - **An IDE with MCP** — Cursor is the main target; others that support MCP will work too.
@@ -115,7 +126,9 @@ If your shell shows a different env (for example `biologix-ai`), either activate
 
 ---
 
-## Run with Docker (recommended)
+<a id="run-with-docker-recommended"></a>
+
+## Run locally with Docker
 
 Pre-built images are published to **GHCR** — no conda, no `./install`, no local build unless you want one. The image runs on **Windows, macOS, and Linux**; Docker handles the OS difference.
 
