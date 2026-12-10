@@ -90,6 +90,8 @@ guest simulations. Deploy `biologix-mcp-guest` with its own Modal secret named
 URL in a compatible client with no user sign-in. Use the same public hostname
 for the configured origin and the connector URL.
 
+To hand the endpoint to someone for testing, see [GUEST_TESTING.md](GUEST_TESTING.md).
+
 ### Full workflow with signed run handles
 
 The guest endpoint also lists the 25 protocol tools, so a client can run the
