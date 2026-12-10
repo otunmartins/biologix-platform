@@ -81,7 +81,7 @@ which every MCP client receives, live in
 ## Tests
 
 ```bash
-PYTHONPATH=src/python:. conda run -n insulin-ai-sim python -m pytest -q
+PYTHONPATH=src/python:. conda run -n biologix-ai-sim python -m pytest -q
 ```
 
 The Docker and Modal image pins `mcp>=1.30`. Server-level tests expect that version.

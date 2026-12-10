@@ -26,6 +26,7 @@
 | **Chemistry** | PSMILES polymers, AiZynthFinder retrosynthesis, ADMET-AI |
 | **Outputs** | `runs/<session>/` — reports, structures, JSONL audit trail |
 | **Fastest start** | Pre-built Docker image — no local conda install |
+| **No install at all** | Hosted MCP endpoint — connect Claude or ChatGPT to a URL ([below](#use-it-without-installing-anything)) |
 
 **Pipeline (one session, one biologic):**
 
@@ -53,6 +54,7 @@ Image: `ghcr.io/otunmartins/biologix-ai:0.5.27` — full options in [Run with Do
 ## Contents
 
 - [At a glance](#at-a-glance)
+- [Use it without installing anything](#use-it-without-installing-anything)
 - [Run with Docker (recommended)](#run-with-docker-recommended)
 - [Quick start (without Docker)](#quick-start-without-docker)
 - [MCP tools](#mcp-tools)
@@ -62,7 +64,49 @@ Image: `ghcr.io/otunmartins/biologix-ai:0.5.27` — full options in [Run with Do
 
 ---
 
+## Use it without installing anything
+
+The platform also runs as a hosted MCP server, so an MCP client drives the same
+pipeline over HTTP. Nothing to clone, no conda environment, no GPU of your own.
+
+**Public endpoint — no account, CPU only.** Add this as a custom connector in
+Claude or ChatGPT and ask for a discovery run:
+
+```
+https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp
+```
+
+It serves the full discovery protocol: literature mining, PSMILES validation,
+library screening, OpenMM evaluation on CPU, retrosynthesis from cited
+reactions, excipient compliance, and a downloadable report with structures. A
+run is bounded — CPU only, targets up to 15,000 atoms, and limits shared across
+everyone using it — so treat it as a demonstration rather than a work queue.
+Setup, prompts and what to expect: [docs/GUEST_TESTING.md](docs/GUEST_TESTING.md).
+
+**Private endpoint — OAuth, CPU and GPU.** The same protocol with GPU
+simulation, your own session volumes and an indexed paper library, behind OAuth
+2.1 with dynamic client registration. Deployment, client setup and token
+handling: [docs/REMOTE_MCP.md](docs/REMOTE_MCP.md).
+
+Per-client setup files for Claude, Claude Code, Cursor, Antigravity, ChatGPT and
+Grok are generated into [`clients/`](clients/README.md) from the protocol itself,
+so they never drift from the server's behaviour.
+
+> The model you connect writes the PSMILES and the reaction extractions. The
+> server resolves structures, screens, simulates, builds retrosynthesis graphs
+> and writes the report — and refuses to report a result it did not compute.
+
+---
+
 ## MCP tools
+
+The server exposes 25 protocol tools in a fixed order, and refuses a call that
+skips a step, naming the tool it expects instead. Every result carries a
+`protocol` envelope with the next required tool, its arguments and the
+instructions for that step, so a client cannot silently wander off the pipeline.
+The protocol itself is [`src/python/biologix_ai/protocol/PROTOCOL.md`](src/python/biologix_ai/protocol/PROTOCOL.md);
+the full tool list is in [docs/MCP_SERVERS.md](docs/MCP_SERVERS.md). A few worth
+knowing:
 
 | Tool | What it does |
 |------|-------------|
@@ -331,7 +375,7 @@ You should see energies printed. If this fails, Packmol or OpenMM may be missing
 
 ## New: Retrosynthesis & ADMET Pipeline
 
-The `experimental` branch adds:
+Now on `main`:
 
 - **`prepare_retrosynthesis`** / **`submit_retro_extractions`** / **`plan_retrosynthesis`** — Agent-backed polymer retrosynthesis (OpenCode LLM extracts literature; no separate OpenAI key). AiZynthFinder enriches monomer routes. Run `bash scripts/setup_aizynthfinder.sh` once for monomer planning models.
 - **`check_monomer_admet`** — SMARTS structural alerts + ADMET-AI predictions (hERG, hepatotoxicity, mutagenicity) on residual monomers.
@@ -372,6 +416,9 @@ Insulin benchmark source: [`paper/insulin/main.tex`](paper/insulin/main.tex). Bi
 |----------|----------------|
 | [MCP Getting Started](docs/MCP_GETTING_STARTED.md) | Full setup, WSL, Cursor config, troubleshooting. |
 | [MCP Tool Reference](docs/MCP_SERVERS.md) | What each MCP tool does and what it needs. |
+| [Hosted MCP server](docs/REMOTE_MCP.md) | Deploying it, OAuth, signed downloads, connecting each client. |
+| [Guest connector testing](docs/GUEST_TESTING.md) | Using the public endpoint: setup, prompts, limits. |
+| [API Reference](docs/api_reference.md) | The FastAPI surface for the retrosynthesis and ADMET routes. |
 | [PSMILES Guide](docs/PSMILES_GUIDE.md) | Polymer notation and writing valid PSMILES. |
 | [OpenMM Screening](docs/OPENMM_SCREENING.md) | How screening works, env vars, structure outputs. |
 | [Dependencies](docs/DEPENDENCIES.md) | Conda env contents, Packmol, PyMOL, reporting libs. |
