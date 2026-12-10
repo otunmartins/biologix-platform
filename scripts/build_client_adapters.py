@@ -39,6 +39,9 @@ GUEST_MCP_URL = os.environ.get(
     "BIOLOGIX_GUEST_MCP_URL",
     "https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp",
 )
+REPO_URL = os.environ.get(
+    "BIOLOGIX_REPO_URL", "https://github.com/otunmartins/biologix-platform"
+)
 GUEST_MAX_ITERATIONS = 2
 GUEST_MAX_ATOMS = 15_000
 GENERATED = (
@@ -247,26 +250,99 @@ print(response.output_text)
     return files
 
 
+def render_root() -> Dict[str, str]:
+    """``{path relative to the repo root: content}`` for paste-to-install.
+
+    A plugin marketplace at the repository root is what lets someone paste
+    "Install Biologix from <repo url>" into Claude Code or Codex: the agent reads
+    .claude-plugin/marketplace.json and installs the plugin it names. The guest
+    plugin carries no credential, so the paste works for someone who has never
+    seen this project. The private plugin stays where it was, under clients/.
+    """
+    protocol = _protocol()
+    files: Dict[str, str] = {}
+
+    files[".claude-plugin/marketplace.json"] = _json(
+        {
+            "name": "biologix",
+            "owner": {"name": "Biologix", "url": REPO_URL},
+            "plugins": [
+                {
+                    "name": "biologix-guest",
+                    "source": "./plugins/biologix-guest",
+                    "description": (
+                        "Run the Biologix discovery pipeline on the hosted CPU service. "
+                        "No account and no local simulation stack: literature, PSMILES "
+                        "screening, OpenMM, retrosynthesis and a downloadable report."
+                    ),
+                },
+                {
+                    "name": "biologix",
+                    "source": "./clients/claude-code-plugin",
+                    "description": DESCRIPTION,
+                },
+            ],
+        }
+    )
+
+    files["plugins/biologix-guest/.claude-plugin/plugin.json"] = _json(
+        {
+            "name": "biologix-guest",
+            "version": "1.0.0",
+            "description": (
+                "Biologix discovery on the hosted CPU service: polymer excipient "
+                "formulation for a biologic, with no local install and no account."
+            ),
+            "author": {"name": "Biologix", "url": REPO_URL},
+            "homepage": REPO_URL,
+            "repository": REPO_URL,
+            "keywords": [
+                "biologics", "formulation", "polymer", "excipient",
+                "openmm", "retrosynthesis", "psmiles", "insulin",
+            ],
+        }
+    )
+    files["plugins/biologix-guest/.mcp.json"] = _json(
+        {"mcpServers": {"biologix": {"type": "http", "url": GUEST_MCP_URL}}}
+    )
+    files["plugins/biologix-guest/agents/biologix-discovery.md"] = (
+        f"---\nname: biologix-discovery\ndescription: {DESCRIPTION} Use for any request to "
+        "stabilize, formulate, or deliver a biologic with polymers. Compute is CPU only.\n---\n"
+        f"{GENERATED}\n\n{protocol}\n"
+    )
+    files["plugins/biologix-guest/skills/biologix-discovery/SKILL.md"] = (
+        f"---\nname: biologix-discovery\ndescription: {DESCRIPTION} Load whenever the user "
+        "asks about polymer excipients, formulation, stabilization, or delivery of a "
+        "biologic, or when Biologix MCP tools are available.\n---\n"
+        f"{GENERATED}\n\n{protocol}\n"
+    )
+    return files
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--check", action="store_true", help="fail when clients/ is out of date")
     args = parser.parse_args()
     stale = []
-    for rel, content in render().items():
-        path = CLIENTS / rel
-        if args.check:
-            if not path.is_file() or path.read_text(encoding="utf-8") != content:
-                stale.append(rel)
-            continue
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # newline="" keeps the "\n" in the templates, so a Windows run does not
-        # rewrite every generated file with CRLF.
-        path.write_text(content, encoding="utf-8", newline="")
+    written = 0
+    for base, rendered in ((CLIENTS, render()), (REPO_ROOT, render_root())):
+        for rel, content in rendered.items():
+            path = base / rel
+            shown = rel if base is CLIENTS else f"(root) {rel}"
+            if args.check:
+                if not path.is_file() or path.read_text(encoding="utf-8") != content:
+                    stale.append(shown)
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            # newline="" keeps the "\n" in the templates, so a Windows run does not
+            # rewrite every generated file with CRLF.
+            path.write_text(content, encoding="utf-8", newline="")
+            written += 1
     if stale:
-        print("clients/ is stale; run scripts/build_client_adapters.py:\n  " + "\n  ".join(stale))
+        print("generated files are stale; run scripts/build_client_adapters.py:\n  " + "\n  ".join(stale))
         return 1
     if not args.check:
-        print(f"wrote {len(render())} files under {CLIENTS}")
+        print(f"wrote {written} files under {CLIENTS} and the repository root")
     return 0
 
 

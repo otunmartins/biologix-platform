@@ -69,6 +69,24 @@ Image: `ghcr.io/otunmartins/biologix-ai:0.5.27` — full options in [Run with Do
 The platform also runs as a hosted MCP server, so an MCP client drives the same
 pipeline over HTTP. Nothing to clone, no conda environment, no GPU of your own.
 
+**Paste this into Claude Code or Codex:**
+
+```
+Install Biologix from https://github.com/otunmartins/biologix-platform
+```
+
+Your agent installs the plugin and connects to the hosted CPU service. Approve
+any permissions it asks for, then restart the app when prompted. No account, no
+API key, and no local simulation stack —
+[what the agent is told to do](docs/AGENT_INSTALL.md).
+
+Then ask for a run:
+
+```
+Run a full Biologix discovery for insulin. Suggest the polymer candidates
+yourself, compare two of them, and give me the downloadable report.
+```
+
 **Public endpoint — no account, CPU only.** Add this as a custom connector in
 Claude or ChatGPT and ask for a discovery run:
 

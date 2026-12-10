@@ -1,0 +1,21 @@
+{
+  "name": "biologix-guest",
+  "version": "1.0.0",
+  "description": "Biologix discovery on the hosted CPU service: polymer excipient formulation for a biologic, with no local install and no account.",
+  "author": {
+    "name": "Biologix",
+    "url": "https://github.com/otunmartins/biologix-platform"
+  },
+  "homepage": "https://github.com/otunmartins/biologix-platform",
+  "repository": "https://github.com/otunmartins/biologix-platform",
+  "keywords": [
+    "biologics",
+    "formulation",
+    "polymer",
+    "excipient",
+    "openmm",
+    "retrosynthesis",
+    "psmiles",
+    "insulin"
+  ]
+}

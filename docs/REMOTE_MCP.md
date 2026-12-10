@@ -91,6 +91,7 @@ URL in a compatible client with no user sign-in. Use the same public hostname
 for the configured origin and the connector URL.
 
 To hand the endpoint to someone for testing, see [GUEST_TESTING.md](GUEST_TESTING.md).
+For paste-to-install through an agent, see [AGENT_INSTALL.md](AGENT_INSTALL.md).
 
 ### Full workflow with signed run handles
 

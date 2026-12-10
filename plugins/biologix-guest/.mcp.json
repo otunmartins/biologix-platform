@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "biologix": {
+      "type": "http",
+      "url": "https://otunmartins--biologix-mcp-guest-serve-guest.us-east.modal.run/mcp"
+    }
+  }
+}
