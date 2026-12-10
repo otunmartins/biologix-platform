@@ -293,7 +293,10 @@ class MarkdownPdf:
             return None
         path = Path(src)
         if not path.is_absolute():
-            path = (self.base_dir / path).resolve()
+            path = self.base_dir / path
+        path = path.resolve()
+        if os.environ.get("BIOLOGIX_GUEST_WORKFLOW") == "1" and not path.is_relative_to(self.base_dir.resolve()):
+            return None
         return path if path.is_file() and path.suffix.lower() in _IMG_EXT else None
 
     def _normalized(self, path: Path) -> Path:

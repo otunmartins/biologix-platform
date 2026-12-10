@@ -9,6 +9,7 @@ no volume has to be shared or reloaded between containers.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import json
 import tempfile
@@ -60,6 +61,17 @@ class OpenMMJobSpec:
         return cls(**{k: v for k, v in data.items() if k in known})
 
 
+def candidate_label(index: int, psmiles: str) -> str:
+    """Name a candidate's structure files so later calls in a session never overwrite them.
+
+    The protocol evaluates one candidate per call, so the position alone would
+    name every candidate ``Candidate_0``. The PSMILES hash keeps each one apart;
+    re-running the same candidate still replaces its own files.
+    """
+    digest = hashlib.sha256(psmiles.encode("utf-8")).hexdigest()[:8]
+    return f"Candidate_{index}_{digest}"
+
+
 def target_for_spec(target_pdb_path: str) -> Dict[str, str]:
     """Spec fields for a target PDB on this machine."""
     if not target_pdb_path:
@@ -99,7 +111,7 @@ def run_openmm_job(
     from biologix_ai.simulation import MDSimulator
 
     candidates = [
-        {"material_name": f"Candidate_{i}", "chemical_structure": p}
+        {"material_name": candidate_label(i, p), "chemical_structure": p}
         for i, p in enumerate(spec.psmiles)
     ]
     sim = MDSimulator(

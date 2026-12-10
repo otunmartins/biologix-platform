@@ -148,6 +148,34 @@ def test_run_conditions_reach_the_agent_in_candidate_outcomes(monkeypatch) -> No
     assert "counterions" not in failed
 
 
+def test_single_candidate_calls_keep_separate_structure_names(monkeypatch) -> None:
+    """The protocol runs one candidate per call; a second call must not overwrite the first's files."""
+    import biologix_ai.simulation as simulation_pkg
+    from biologix_ai.compute import openmm_job
+    from biologix_ai.simulation import openmm_compat
+
+    names = []
+
+    class FakeSim:
+        def __init__(self, **kwargs):
+            pass
+
+        def evaluate_candidates(self, candidates, **kwargs):
+            names.extend(c["material_name"] for c in candidates)
+            return {"high_performers": [], "effective_mechanisms": [], "problematic_features": [],
+                    "evaluation_progress": []}
+
+    monkeypatch.setattr(openmm_compat, "openmm_available", lambda: True)
+    monkeypatch.setattr(simulation_pkg, "MDSimulator", FakeSim)
+    for psmiles in ("[*]CC([*])C(=O)NCCO", "[*]OCC[*]", "[*]OCC[*]"):
+        openmm_job.run_openmm_job(OpenMMJobSpec(psmiles=[psmiles]))
+
+    first, second, repeat = names
+    assert first != second
+    assert second == repeat
+    assert all(name.startswith("Candidate_0_") for name in names)
+
+
 # -- cross-container progress: worker stage -> web container's running job -----
 
 
