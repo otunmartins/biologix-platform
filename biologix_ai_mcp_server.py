@@ -1179,11 +1179,12 @@ def openmm_evaluate_psmiles(
     from biologix_ai import compute as compute_backend
     from biologix_ai.simulation.md_simulator import _candidate_timeout_s, _env_max_workers
 
+    modal_backend = os.environ.get(compute_backend.BACKEND_ENV, "").strip().lower() == "modal"
     log_tool_budget(
         session,
         tool="openmm_evaluate_psmiles",
-        candidate_timeout_s=_candidate_timeout_s(),
-        mcp_timeout_ms=int(os.environ.get("BIOLOGIX_AI_MCP_TIMEOUT_MS", "600000")),
+        candidate_timeout_s=None if modal_backend else _candidate_timeout_s(),
+        mcp_timeout_ms=None if modal_backend else int(os.environ.get("BIOLOGIX_AI_MCP_TIMEOUT_MS", "600000")),
     )
     reporter = McpProgressReporter(
         ctx,
@@ -1274,12 +1275,14 @@ def openmm_evaluate_psmiles(
             }
         return out
 
+    # The MCP job runner hands off the HTTP request while a Modal call is active.
+    # A web-side thread timeout would report failure without stopping that call.
     payload = run_guarded_tool(
         "openmm_evaluate_psmiles",
         session,
         _run,
         stage="openmm_matrix_eval",
-        timeout_s=mcp_openmm_timeout_s(),
+        timeout_s=None if modal_backend else mcp_openmm_timeout_s(),
         failure_hint=TOOL_FAILURE_HINT,
     )
     return json.dumps(truncate_mcp_json(payload), indent=2, default=str)

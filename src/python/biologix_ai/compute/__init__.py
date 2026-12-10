@@ -19,6 +19,7 @@ from typing import Any, Callable, Dict, Optional
 
 from biologix_ai.compute.openmm_job import (
     OpenMMJobSpec,
+    WORKER_OWNED_ENV,
     materialize_remote_result,
     run_openmm_job,
     target_for_spec,
@@ -69,7 +70,7 @@ def _forwarded_env() -> Dict[str, str]:
     return {
         k: v
         for k, v in os.environ.items()
-        if k.startswith(_FORWARDED_ENV_PREFIXES) and k != "BIOLOGIX_AI_OPENMM_PLATFORM"
+        if k.startswith(_FORWARDED_ENV_PREFIXES) and k not in WORKER_OWNED_ENV
     }
 
 

@@ -25,6 +25,10 @@ _PROGRESS_MIN_INTERVAL_S = 3.0
 # Where the target lives inside the image; a spec names it instead of shipping it.
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 _MAX_ARTIFACT_BYTES = 64 * 1024 * 1024
+WORKER_OWNED_ENV = frozenset({
+    "BIOLOGIX_AI_OPENMM_PLATFORM",
+    "BIOLOGIX_AI_OPENMM_CANDIDATE_TIMEOUT_S",
+})
 
 
 @dataclass
@@ -62,7 +66,7 @@ def target_for_spec(target_pdb_path: str) -> Dict[str, str]:
         return {}
     path = Path(target_pdb_path).resolve()
     try:
-        return {"target_package_path": str(path.relative_to(PACKAGE_ROOT))}
+        return {"target_package_path": path.relative_to(PACKAGE_ROOT).as_posix()}
     except ValueError:
         spec: Dict[str, str] = {"target_pdb_text": path.read_text(encoding="utf-8")}
         try:
@@ -227,7 +231,8 @@ def run_openmm_job_remote(spec_dict: Dict[str, Any]) -> Dict[str, Any]:
     """
     spec = OpenMMJobSpec.from_dict(spec_dict)
     for key, value in spec.env.items():
-        os.environ[key] = value
+        if key not in WORKER_OWNED_ENV:
+            os.environ[key] = value
     with tempfile.TemporaryDirectory(prefix="biologix_openmm_") as scratch:
         root = Path(scratch)
         target = ""

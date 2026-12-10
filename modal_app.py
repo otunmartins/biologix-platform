@@ -22,8 +22,8 @@ The image has two parts so a code change deploys in minutes:
 * the project source (``src/python``, ``scripts``, the server) is added when a
   container starts, not built in.
 
-The Dockerfile's verifier needs that source, so it runs after deploy instead:
-``scripts/deploy_modal.sh`` deploys and then runs ``verify_runtime``.
+The Dockerfile's verifier needs that source. ``scripts/deploy_modal.sh`` runs
+``verify_runtime`` and ``verify_gpu`` on the candidate before publishing it.
 
 Deploy-time knobs (read from the shell running ``modal deploy``)::
 
@@ -56,11 +56,12 @@ MIN_CONTAINERS = int(os.environ.get("BIOLOGIX_MIN_CONTAINERS", "0") or 0)
 # secrets and copying the two volumes; see CLAUDE.md.
 WORKSPACE_NAME = os.environ.get("BIOLOGIX_MODAL_WORKSPACE", "otunmartins").strip() or "otunmartins"
 WORKSPACE_HOST = f"{WORKSPACE_NAME}--{APP_NAME}-serve.modal.run"
+PUBLIC_ORIGIN = os.environ.get("BIOLOGIX_MODAL_PUBLIC_ORIGIN", "").strip().rstrip("/") or f"https://{WORKSPACE_HOST}"
 
 MODAL_ENV = {
     "BIOLOGIX_MCP_TRANSPORT": "http",
-    "BIOLOGIX_OAUTH_ISSUER_URL": f"https://{WORKSPACE_HOST}",
-    "BIOLOGIX_MCP_RESOURCE_URL": f"https://{WORKSPACE_HOST}/mcp",
+    "BIOLOGIX_OAUTH_ISSUER_URL": PUBLIC_ORIGIN,
+    "BIOLOGIX_MCP_RESOURCE_URL": f"{PUBLIC_ORIGIN}/mcp",
     "BIOLOGIX_OAUTH_STORE_PATH": "/app/runs/.oauth/state.enc",
     "RETRO_LLM_BACKEND": "skip",
     "BIOLOGIX_AI_AIZYNTH_CONFIG": "/app/data/aizynthfinder/config.yml",
@@ -242,10 +243,13 @@ def verify_runtime() -> dict[str, Any]:
     importlib.import_module("biologix_ai")
     importlib.import_module("biologix_ai_mcp_server")
     modal_module = importlib.import_module("modal")
+    report_tools = _verify_report_tools()
+    if not report_tools["ok"]:
+        raise RuntimeError(f"Modal report tooling verification failed: {report_tools}")
     return {
         "ok": True,
         "modal_runtime_path": str(Path(modal_module.__file__).parent),
-        "report_tools": _verify_report_tools(),
+        "report_tools": report_tools,
         **asdict(report),
     }
 
@@ -270,7 +274,9 @@ def _verify_report_tools() -> dict[str, Any]:
     image=image,
     env={**MODAL_ENV, **WORKER_ENV_GPU},
     gpu=GPU_TYPE,
-    timeout=1800,
+    cpu=4.0,
+    memory=16384,
+    timeout=3600,
     startup_timeout=1800,
 )
 def verify_gpu() -> dict[str, Any]:
@@ -279,12 +285,23 @@ def verify_gpu() -> dict[str, Any]:
 
     complex_module = importlib.import_module("biologix_ai.simulation.openmm_complex")
     _platform, info = complex_module.select_openmm_platform("CUDA")
-    smi = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, check=False)
-    screen = _run_openmm({"psmiles": ["[*]OCC[*]"], "concise": True})
-    outcomes = screen["result"].get("candidate_outcomes") or []
+    smi = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=30)
+    if smi.returncode != 0:
+        raise RuntimeError(f"Modal GPU inventory check failed: {smi.stderr.strip()}")
+    screen = _run_openmm({"psmiles": ["[*]OCC[*]"], "concise": True})["result"]
+    outcomes = screen.get("candidate_outcomes") or []
+    outcome = outcomes[0] if outcomes else {}
+    actual_platform = outcome.get("openmm_platform") or {}
+    if (
+        not screen.get("ok")
+        or info.get("name") != "CUDA"
+        or outcome.get("status") != "completed"
+        or actual_platform.get("name") != "CUDA"
+    ):
+        raise RuntimeError(f"Modal CUDA verification failed: {outcome or screen}")
     return {
-        "ok": bool(outcomes) and outcomes[0].get("status") == "completed",
+        "ok": True,
         "gpu": smi.stdout.strip(),
         "platform": info,
-        "outcome": outcomes[0] if outcomes else screen["result"],
+        "outcome": outcome,
     }

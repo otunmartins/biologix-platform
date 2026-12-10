@@ -432,15 +432,22 @@ def _merge_topologies_with_maps(
     return combined, atom_map_prot, atom_map_lig
 
 
+def _gaff_template_generator(molecule):
+    from openmmforcefields.generators import GAFFTemplateGenerator
+
+    # OpenMMForceFields 0.16 removed the implicit latest-installed selection.
+    return GAFFTemplateGenerator(
+        molecules=molecule, forcefield=GAFFTemplateGenerator.INSTALLED_FORCEFIELDS[-1]
+    )
+
+
 def create_ligand_system(
     rdkit_mol: Chem.Mol,
     box_vectors: Optional[openmm.Vec3] = None,
 ) -> Tuple[app.Topology, openmm.System]:
     """Create OpenMM system for ligand with GAFF + RDKit Gasteiger charges."""
-    from openmmforcefields.generators import GAFFTemplateGenerator
-
     mol_off = rdkit_mol_to_openff_with_gasteiger(rdkit_mol)
-    gaff = GAFFTemplateGenerator(molecules=mol_off)
+    gaff = _gaff_template_generator(mol_off)
     ff = app.ForceField()
     ff.registerTemplateGenerator(gaff.generator)
     top = mol_off.to_topology()
@@ -571,9 +578,7 @@ def run_openmm_relax_and_energy(
 
     combined_top, _, _ = _merge_topologies_with_maps(protein_top, lig_top)
     mol_off = rdkit_mol_to_openff_with_gasteiger(lig_mol)
-    from openmmforcefields.generators import GAFFTemplateGenerator
-
-    gaff = GAFFTemplateGenerator(molecules=mol_off)
+    gaff = _gaff_template_generator(mol_off)
     protein_ff.registerTemplateGenerator(gaff.generator)
     combined_sys = protein_ff.createSystem(
         combined_top,
@@ -1036,9 +1041,7 @@ def run_openmm_matrix_relax_and_energy(
         add_ions_to_topology(combined_top, ion_resname, ion_element, n_ions)
         combined_top.setPeriodicBoxVectors(box_vec_omm)
         mol_off = rdkit_mol_to_openff_with_gasteiger(lig_mol)
-        from openmmforcefields.generators import GAFFTemplateGenerator
-
-        gaff = GAFFTemplateGenerator(molecules=mol_off)
+        gaff = _gaff_template_generator(mol_off)
         protein_ff.registerTemplateGenerator(gaff.generator)
         combined_sys = protein_ff.createSystem(
             combined_top,
@@ -1081,7 +1084,7 @@ def run_openmm_matrix_relax_and_energy(
         add_ions_to_topology(ligands_only_top, ion_resname, ion_element, n_ions)
         ligands_only_top.setPeriodicBoxVectors(box_vec_omm)
         ligands_ff = app.ForceField(ION_FORCEFIELD) if n_ions else app.ForceField()
-        gaff2 = GAFFTemplateGenerator(molecules=mol_off)
+        gaff2 = _gaff_template_generator(mol_off)
         ligands_ff.registerTemplateGenerator(gaff2.generator)
         ligands_sys = ligands_ff.createSystem(
             ligands_only_top,

@@ -75,7 +75,7 @@ which every MCP client receives, live in
   (`BIOLOGIX_AI_OPENMM_CANDIDATE_TIMEOUT_S`) and the progressive search's per-attempt limit remain. GPU
   candidates run in a fresh interpreter (`matrix_subprocess.py`).
 - `modal_app.py`: the web function `serve` plus the CPU and GPU OpenMM workers.
-  `verify_runtime` and `verify_gpu` check a deployed image.
+  `verify_runtime` and `verify_gpu` check the candidate image before publishing.
 - `clients/`: generated setup for Cursor, Claude Code, Antigravity, ChatGPT, and Grok.
 
 ## Tests
