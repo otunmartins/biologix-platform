@@ -1067,7 +1067,11 @@ def validate_psmiles(
             except Exception as e:
                 out["pubchem_lookup"] = {"ok": False, "error": str(e)}
             # Keep the evidence so the report can state it; the lookup is not repeated.
-            novelty_record.save(session, psm, name, out["pubchem_lookup"])
+            # Report whether it was stored: when this failed silently the report simply
+            # had no prior-art line and nothing said why.
+            out["prior_art_recorded"] = bool(
+                novelty_record.save(session, psm, name, out["pubchem_lookup"])
+            )
 
         if crosscheck_web and name:
             reporter.heartbeat("web crosscheck", stage="crosscheck_web")
@@ -3075,6 +3079,14 @@ def register_retro_precursors(
 
         registry_path.write_text(json.dumps(registry, indent=2), encoding="utf-8")
         substance_result_path.write_text(json.dumps(substance_result, indent=2), encoding="utf-8")
+        # Also record them for the whole run, so the next candidate does not have to
+        # register the same commodity reagent again.
+        from biologix_ai.retrosynthesis.precursor_registry import add_session_registered
+
+        add_session_registered(ws, {
+            entry["name"]: entry.get("smiles") or ""
+            for entry in registry if isinstance(entry, dict) and entry.get("name")
+        })
 
         return json.dumps({
             "ok": True,

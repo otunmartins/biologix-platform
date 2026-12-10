@@ -13,6 +13,8 @@ import httpx
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src" / "python"))
 
+import pytest
+
 import modal_guest_app as guest
 from biologix_ai import guest_workflow_mcp as workflow_mcp
 
@@ -185,3 +187,58 @@ def test_guest_steps_use_private_defaults_as_ceilings():
     assert (capped["max_routes"], capped["max_pdfs"]) == (5, 5)
     md = {"max_workers": {}, "psmiles_list": {}, "compute": {}}
     assert _tool_arguments("openmm_evaluate_psmiles", {"max_workers": 4}, md, None)["max_workers"] == 1
+
+
+def test_a_registered_precursor_carries_to_the_next_candidate(tmp_path):
+    """Registering a commodity reagent once must cover the whole run, not one material."""
+    from biologix_ai.retrosynthesis import precursor_registry as reg
+
+    session = tmp_path / "run"
+    first = session / "retrosynthesis" / "retro_workspace" / "poly_a"
+    second = session / "retrosynthesis" / "retro_workspace" / "poly_b"
+    first.mkdir(parents=True)
+    second.mkdir(parents=True)
+
+    assert reg.load_session_registered(first) == {}
+    reg.add_session_registered(first, {"Ethanolamine": "NCCO"})
+
+    shared = reg.session_registry_path(first)
+    assert shared == reg.session_registry_path(second)
+    assert reg.load_session_registered(second) == {"ethanolamine": "NCCO"}
+
+
+def test_commodity_chemicals_are_in_the_bundled_precursor_database():
+    """These blocked real routes until 2026-12-10; each is sold by the tonne."""
+    from biologix_ai.retrosynthesis.precursor_registry import get_bundled_precursors
+
+    bundled = get_bundled_precursors()
+    for name in ("ethanolamine", "propionic acid", "diethanolamine", "urea"):
+        assert name in bundled, f"{name} should be purchasable"
+
+
+def test_every_bundled_precursor_smiles_parses():
+    """Two entries carried Cyrillic homoglyphs, so they silently contributed nothing."""
+    import json
+    from pathlib import Path
+
+    pytest.importorskip("rdkit")
+    from rdkit import Chem
+    from rdkit import RDLogger
+
+    RDLogger.DisableLog("rdApp.*")
+    entries = json.loads(
+        (Path(__file__).resolve().parents[1] / "data" / "retrosynthesis" / "precursors.json")
+        .read_text(encoding="utf-8")
+    )["entries"]
+    bad = [e["name"] for e in entries if e.get("smiles") and Chem.MolFromSmiles(e["smiles"]) is None]
+    assert bad == []
+    non_ascii = [e["name"] for e in entries if any(ord(c) > 127 for c in e.get("smiles") or "")]
+    assert non_ascii == []
+
+
+def test_await_honours_wait_s_within_the_proxy_ceiling():
+    from modal_guest_app import AWAIT_POLL_INTERVAL_S, MAX_AWAIT_WAIT_S
+
+    assert 0 < AWAIT_POLL_INTERVAL_S <= MAX_AWAIT_WAIT_S
+    # ChatGPT's proxy returned 504 at 240 s; stay well inside it.
+    assert MAX_AWAIT_WAIT_S <= 180

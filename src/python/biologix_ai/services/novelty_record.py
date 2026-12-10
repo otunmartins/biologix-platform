@@ -15,8 +15,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
+
+log = logging.getLogger(__name__)
 
 FOLDER = "novelty"
 _MAX_RECORDS = 400
@@ -27,8 +30,16 @@ def _slug(psmiles: str) -> str:
 
 
 def save(session_dir: Optional[Path], psmiles: str, material_name: str, lookup: Mapping[str, Any]) -> Optional[Path]:
-    """Record one candidate's PubChem evidence. Returns the path, or None when not saved."""
-    if session_dir is None or not str(psmiles).strip():
+    """Record one candidate's PubChem evidence. Returns the path, or None when not saved.
+
+    Never raises: a failure here must not lose a validation result. It does log,
+    because an earlier version swallowed the error silently and the missing records
+    could not be diagnosed from the server's output at all.
+    """
+    if session_dir is None:
+        log.warning("novelty: no session directory, so %s was not recorded", psmiles[:60])
+        return None
+    if not str(psmiles).strip():
         return None
     folder = Path(session_dir) / FOLDER
     try:
@@ -45,11 +56,10 @@ def save(session_dir: Optional[Path], psmiles: str, material_name: str, lookup: 
             "error": lookup.get("error"),
         }
         path = folder / f"{_slug(psmiles)}.json"
-        temporary = path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        temporary.replace(path)
+        path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         return path
-    except OSError:
+    except (OSError, TypeError, ValueError) as exc:
+        log.warning("novelty: could not record %s under %s: %s", psmiles[:60], folder, exc)
         return None
 
 

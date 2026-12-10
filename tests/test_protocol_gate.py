@@ -630,7 +630,14 @@ def test_blocking_reactants_route_to_diagnose_and_retries_are_capped(harness) ->
         )
         envelope = _protocol(result)
         if attempt < 2:
-            assert envelope["next_required_tool"] == "diagnose_retro_extractions"
+            # First time: diagnose. After that the target has been diagnosed, so
+            # asking again would loop; the way out is to register the blocker.
+            expected = "diagnose_retro_extractions" if attempt == 0 else "register_retro_precursors"
+            assert envelope["next_required_tool"] == expected
+            if attempt == 1:
+                assert json.loads(envelope["next_arguments"]["precursors"])[0]["name"] == (
+                    "CC(C)(C#N)SC(=S)c1ccccc1"
+                )
             call("diagnose_retro_extractions", run_dir=session, material_name="poly_9", target=PASS_A)
     assert envelope["next_required_tool"] == "plan_retrosynthesis"
     capped = call(
@@ -798,3 +805,45 @@ def test_a_call_cut_off_by_a_restart_is_not_recorded_as_a_failure(harness) -> No
     harness["config"]["openmm_interrupted"] = False
     ok = call("openmm_evaluate_psmiles", psmiles_list=PASS_A)
     assert _protocol(ok)["next_required_tool"] == "save_pipeline_stage"
+
+
+# -- repairs found by driving the pipeline as a real client (2026-12-10) -------
+
+
+def test_a_warning_that_only_lacks_precedent_still_reaches_openmm():
+    """A novel repeat unit must not be demoted below precedented ones for being novel."""
+    from biologix_ai.protocol_gate import ProtocolState
+
+    state = ProtocolState(session_dir="x")
+    state.screen = {"[*]CC[*]": "pass", "[*]CN[*]": "warning", "[*]CO[*]": "warning"}
+    state.md_ready = {"[*]CC[*]": True, "[*]CN[*]": True, "[*]CO[*]": True}
+    state.screen_reason = {
+        "[*]CC[*]": "",
+        "[*]CN[*]": "no approved excipient precedent found",
+        "[*]CO[*]": "ADMET alert: hERG; no approved excipient precedent found",
+    }
+    eligible = state.eligible()
+    assert "[*]CC[*]" in eligible
+    assert "[*]CN[*]" in eligible, "precedent-only warning should stay eligible"
+    assert "[*]CO[*]" not in eligible, "an ADMET alert is chemistry and keeps the old ordering"
+
+
+def test_a_precedent_only_warning_needs_a_buildable_oligomer():
+    from biologix_ai.protocol_gate import ProtocolState
+
+    state = ProtocolState(session_dir="x")
+    state.screen = {"[*]CC[*]": "pass", "[*]CN[*]": "warning"}
+    state.md_ready = {"[*]CC[*]": True, "[*]CN[*]": False}
+    state.screen_reason = {"[*]CN[*]": "no approved excipient precedent found"}
+    assert state.eligible() == ["[*]CC[*]"]
+
+
+def test_precedent_only_warning_detection():
+    from biologix_ai.protocol_gate import _precedent_only_warning
+
+    assert _precedent_only_warning("no approved excipient precedent found")
+    assert _precedent_only_warning("No precedent.")
+    assert not _precedent_only_warning("")
+    assert not _precedent_only_warning("immunogenicity flag raised")
+    assert not _precedent_only_warning("no approved excipient precedent; hERG alert")
+    assert _precedent_only_warning("No approved excipient precedent found for this polymer")

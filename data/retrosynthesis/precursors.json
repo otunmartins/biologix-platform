@@ -6,8 +6,8 @@
       "manual",
       "smipoly"
     ],
-    "entry_count": 1017,
-    "notes": "Tier 1: manual curation (~244 polymer-chemistry essentials). Tier 2: SMiPoly polymer monomers (open, from GitHub). Tier 3: Molport InChIKeys saved separately to molport_inchikeys.pkl. Tier 4: ZINC bridge via zinc_stock.hdf5 + h5py (runtime)."
+    "entry_count": 1023,
+    "notes": "Tier 1: manual curation (~244 polymer-chemistry essentials). Tier 2: SMiPoly polymer monomers (open, from GitHub). Tier 3: Molport InChIKeys saved separately to molport_inchikeys.pkl. Tier 4: ZINC bridge via zinc_stock.hdf5 + h5py (runtime). Tier 1 additions 2026-12-10: bulk commodity amines, acids, diols and urea that polymer routes rely on; their absence made closed routes report unpurchasable leaves."
   },
   "entries": [
     {
@@ -80,7 +80,7 @@
         "1,3-trimethylene carbonate",
         "1,3-dioxan-2-one"
       ],
-      "smiles": "O=C1OCCCО1",
+      "smiles": "O=C1OCCCO1",
       "source": "manual",
       "category": "cyclic_carbonate"
     },
@@ -92,7 +92,7 @@
         "para-dioxanone",
         "pdx"
       ],
-      "smiles": "O=C1CCOCC O1",
+      "smiles": "O=C1COCCO1",
       "source": "manual",
       "category": "cyclic_ester"
     },
@@ -1419,7 +1419,7 @@
         "nhs",
         "1-hydroxypyrrolidine-2,5-dione"
       ],
-      "smiles": "OC1CCC(=O)N1=O",
+      "smiles": "ON1C(=O)CCC1=O",
       "source": "manual",
       "category": "reagent"
     },
@@ -1796,7 +1796,7 @@
         "aminopropyltriethoxysilane",
         "3-aminopropyltriethoxysilane"
       ],
-      "smiles": "NCCС[Si](OCC)(OCC)OCC",
+      "smiles": "NCCC[Si](OCC)(OCC)OCC",
       "source": "manual",
       "category": "coupling_agent"
     },
@@ -9656,6 +9656,71 @@
       "smiles": "CCCC[N+](C)(C)CCOC(=O)C(=C)C.C(F)(F)(F)S(=O)(=O)[N]S(=O)(=O)C(F)(F)F",
       "source": "smipoly",
       "category": "smipoly_monomer"
+    },
+    {
+      "name": "ethanolamine",
+      "aliases": [
+        "ethanolamine",
+        "2-aminoethanol",
+        "monoethanolamine",
+        "mea",
+        "2-hydroxyethylamine"
+      ],
+      "smiles": "NCCO",
+      "source": "manual",
+      "category": "amine"
+    },
+    {
+      "name": "diethanolamine",
+      "aliases": [
+        "diethanolamine",
+        "2,2'-iminodiethanol",
+        "dea"
+      ],
+      "smiles": "OCCNCCO",
+      "source": "manual",
+      "category": "amine"
+    },
+    {
+      "name": "triethanolamine",
+      "aliases": [
+        "triethanolamine",
+        "2,2',2''-nitrilotriethanol",
+        "tea"
+      ],
+      "smiles": "OCCN(CCO)CCO",
+      "source": "manual",
+      "category": "amine"
+    },
+    {
+      "name": "propionic acid",
+      "aliases": [
+        "propionic acid",
+        "propanoic acid"
+      ],
+      "smiles": "CCC(=O)O",
+      "source": "manual",
+      "category": "carboxylic_acid"
+    },
+    {
+      "name": "butyric acid",
+      "aliases": [
+        "butyric acid",
+        "butanoic acid"
+      ],
+      "smiles": "CCCC(=O)O",
+      "source": "manual",
+      "category": "carboxylic_acid"
+    },
+    {
+      "name": "urea",
+      "aliases": [
+        "urea",
+        "carbamide"
+      ],
+      "smiles": "NC(N)=O",
+      "source": "manual",
+      "category": "other"
     }
   ]
 }

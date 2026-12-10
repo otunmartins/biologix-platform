@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
 import logging
@@ -32,6 +33,10 @@ signing_secret = modal.Secret.from_name(
 
 JOBS_PER_HOUR = 8
 JOB_TTL_S = 24 * 3600
+# ChatGPT's proxy completed a 144.5 s call but returned HTTP 504 at 240 s, so hold
+# the connection well inside that; the client just calls await_biologix_job again.
+MAX_AWAIT_WAIT_S = 120
+AWAIT_POLL_INTERVAL_S = 5.0
 MAX_TARGET_ATOMS = 15_000
 MAX_TARGET_TEXT = 1_200
 MAX_PSMILES_LENGTH = 512
@@ -200,8 +205,18 @@ def create_guest_http_app(origin: str):
 
     @server.tool(meta=guest_auth, annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False))
     async def await_biologix_job(job_id: str, wait_s: int = 0) -> dict[str, Any]:
-        """Check the current workflow step. Follow the result's next_required_tool after it finishes."""
+        """Check the current workflow step, waiting up to wait_s seconds for it to finish.
+
+        Follow the result's next_required_tool once it does. A step that is still
+        running after the wait comes back as "running": call this again.
+        """
+        # Honour the wait instead of returning at once: every step of a run costs the
+        # client a round trip, and a 30-step campaign spent most of its calls polling.
+        deadline = time.monotonic() + min(max(int(wait_s or 0), 0), MAX_AWAIT_WAIT_S)
         result = await poll(job_id)
+        while result.get("status") == "running" and time.monotonic() < deadline:
+            await asyncio.sleep(min(AWAIT_POLL_INTERVAL_S, max(0.0, deadline - time.monotonic())))
+            result = await poll(job_id)
         call_id, run_id = job_identity(job_id)
         if not call_id or not run_id:
             return result
