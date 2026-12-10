@@ -40,7 +40,9 @@ install: [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md).
   <strong>Product demo</strong> — OpenCode TUI + <code>biologics-delivery-discovery</code> agent (preview loops; click for full recording).<br/>
   <a href="docs/assets/product_use.mp4">▶ Watch full demo (MP4, ~75s)</a>
   ·
-  <a href="#run-with-docker-recommended">Try it with Docker ↓</a>
+  <a href="#try-it-in-one-line">Try it with no install ↓</a>
+  ·
+  <a href="#run-with-docker-recommended">Run it with Docker ↓</a>
 </p>
 
 ---
@@ -53,7 +55,8 @@ install: [docs/AGENT_INSTALL.md](docs/AGENT_INSTALL.md).
 | **Physics** | OpenMM matrix packing, minimization, PyMOL structure figures |
 | **Chemistry** | PSMILES polymers, AiZynthFinder retrosynthesis, ADMET-AI |
 | **Outputs** | `runs/<session>/` — reports, structures, JSONL audit trail |
-| **Fastest start** | Pre-built Docker image — no local conda install |
+| **Fastest start** | [One line in Claude Code or Codex](#try-it-in-one-line) — nothing to install, no Docker, no conda |
+| **Run it yourself** | Pre-built Docker image, or a local conda install |
 | **No install at all** | Hosted MCP endpoint — connect Claude or ChatGPT to a URL ([below](#use-it-without-installing-anything)) |
 
 **Pipeline (one session, one biologic):**
@@ -188,6 +191,9 @@ If you previously used `insulin-ai` (old name), see [docs/REBRAND_MIGRATION.md](
 
 ## What you need
 
+This section is for running the platform locally. The hosted service needs none
+of it — see [Try it in one line](#try-it-in-one-line).
+
 - **Conda or Mamba** — to install the simulation stack (OpenMM, RDKit, Packmol, psmiles). [Miniforge](https://github.com/conda-forge/miniforge) or Anaconda works.
 - **An IDE with MCP** — Cursor is the main target; others that support MCP will work too.
 - **Optional:** API keys for literature search (see [docs/SECURITY.md](docs/SECURITY.md)).
@@ -208,6 +214,11 @@ If your shell shows a different env (for example `biologix-ai`), either activate
 ---
 
 ## Run with Docker (recommended)
+
+> Docker is for running the whole platform **on your own machine** — your own GPU,
+> your own session volumes, no shared limits. You do **not** need Docker, or
+> anything else installed, to use the hosted service:
+> [try it in one line](#try-it-in-one-line).
 
 Pre-built images are published to **GHCR** — no conda, no `./install`, no local build unless you want one. The image runs on **Windows, macOS, and Linux**; Docker handles the OS difference.
 
